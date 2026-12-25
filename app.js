@@ -2106,15 +2106,14 @@
     renderSummaryCards();
     renderPersonFilterChips();
 
-    // Build series list for the unified interactive chart
+    // Build series list for the unified interactive chart (always keep each person's color)
     const chartSeries = [];
-    const singlePersonDualEar = selectedPersons.length === 1 && visibleChannels.length === 2;
     selectedPersons.forEach((person) => {
       visibleChannels.forEach((ch) => {
         const suffix = isSeparate ? ` (${EAR_SHORT[ch]})` : "";
         chartSeries.push({
           label: person.name + suffix,
-          color: singlePersonDualEar ? EAR_COLORS[ch] : person.color,
+          color: person.color,
           dashed: isSeparate && ch === "right",
           getTrials: (freq) => getTrials(person, freq, ch)
         });
