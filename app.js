@@ -313,7 +313,13 @@
     selectPreset: document.getElementById("select-preset"),
     btnSavePreset: document.getElementById("btn-save-preset"),
     btnDeletePreset: document.getElementById("btn-delete-preset"),
-    btnCalibration: document.getElementById("btn-calibration"),
+    btnToggleCalPanel: document.getElementById("btn-toggle-calibration-panel"),
+    btnCloseCalPanel: document.getElementById("btn-close-calibration-panel"),
+    calibrationPanel: document.getElementById("calibration-panel"),
+    inputCalDb: document.getElementById("input-cal-db"),
+    calDbReadout: document.getElementById("cal-db-readout"),
+    btnCalPlayStop: document.getElementById("btn-cal-play-stop"),
+    calLevelBtns: Array.from(document.querySelectorAll(".cal-level-btn")),
     btnStereoCheck: document.getElementById("btn-stereo-check"),
     btnLoadDemo: document.getElementById("btn-load-demo"),
     btnImportJson: document.getElementById("btn-import-json-setup"),
@@ -368,6 +374,9 @@
   function switchView(viewName) {
     if (currentView === "test" && viewName !== "test") {
       stopRunner();
+    }
+    if (viewName !== "setup") {
+      stopCalibrationTone();
     }
     currentView = viewName;
 
@@ -1270,22 +1279,88 @@
     renderPresetSelector();
   });
 
-  els.btnCalibration.addEventListener("click", () => {
-    els.btnCalibration.disabled = true;
-    els.btnCalibration.textContent = "Testton läuft (1000 Hz)...";
+  // ==================== OS/DAC CALIBRATION PANEL ====================
+  let calPlaying = false;
+
+  function updateCalibrationUI() {
+    const db = Number(els.inputCalDb.value);
+    els.calDbReadout.textContent = `${db} dBFS`;
+    els.calLevelBtns.forEach((btn) => {
+      btn.classList.toggle("active", Number(btn.dataset.db) === db);
+    });
+    if (calPlaying) {
+      els.btnCalPlayStop.textContent = "■ Referenzton stoppen";
+      els.btnCalPlayStop.classList.remove("btn-primary");
+      els.btnCalPlayStop.classList.add("btn-secondary");
+    } else {
+      els.btnCalPlayStop.textContent = "▶ Referenzton starten (1000 Hz)";
+      els.btnCalPlayStop.classList.remove("btn-secondary");
+      els.btnCalPlayStop.classList.add("btn-primary");
+    }
+  }
+
+  function stopCalibrationTone() {
+    if (!calPlaying) return;
+    audio.stop();
+    calPlaying = false;
+    updateCalibrationUI();
+  }
+
+  function startOrUpdateCalibrationTone(db) {
+    els.inputCalDb.value = String(db);
     try {
-      audio.playCalibrationTone(() => {
-        els.btnCalibration.disabled = false;
-        els.btnCalibration.textContent = "Testton (1000 Hz) abspielen";
-      }, "both");
+      if (calPlaying) {
+        audio.setCalibrationDb(db);
+      } else {
+        audio.startContinuousCalibration(db, 1000, "both");
+        calPlaying = true;
+      }
+      updateCalibrationUI();
     } catch (err) {
       alert(err.message);
-      els.btnCalibration.disabled = false;
-      els.btnCalibration.textContent = "Testton (1000 Hz) abspielen";
+      stopCalibrationTone();
+    }
+  }
+
+  els.btnToggleCalPanel.addEventListener("click", () => {
+    const isHidden = els.calibrationPanel.classList.toggle("hidden");
+    if (isHidden) {
+      stopCalibrationTone();
+    } else {
+      updateCalibrationUI();
     }
   });
 
+  els.btnCloseCalPanel.addEventListener("click", () => {
+    stopCalibrationTone();
+    els.calibrationPanel.classList.add("hidden");
+  });
+
+  els.btnCalPlayStop.addEventListener("click", () => {
+    if (calPlaying) {
+      stopCalibrationTone();
+    } else {
+      startOrUpdateCalibrationTone(Number(els.inputCalDb.value));
+    }
+  });
+
+  els.inputCalDb.addEventListener("input", () => {
+    const db = Number(els.inputCalDb.value);
+    if (calPlaying) {
+      audio.setCalibrationDb(db);
+    }
+    updateCalibrationUI();
+  });
+
+  els.calLevelBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const db = Number(btn.dataset.db);
+      startOrUpdateCalibrationTone(db);
+    });
+  });
+
   els.btnStereoCheck.addEventListener("click", () => {
+    stopCalibrationTone();
     els.btnStereoCheck.disabled = true;
     try {
       audio.playStereoCheck(

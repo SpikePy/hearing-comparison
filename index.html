@@ -42,17 +42,77 @@
         <div class="banner-content">
           <strong>Wichtiger Hinweis für vergleichbare Ergebnisse:</strong>
           Verwendet möglichst denselben Kopfhörer in einer ruhigen Umgebung und stellt die
-          <strong>Systemlautstärke vor Beginn einmalig fest ein</strong>. Verändert die Lautstärke zwischen den Personen nicht.
+          <strong>OS-/DAC-Grundlautstärke vor Beginn einmalig fest ein</strong>. Verändert die Lautstärke zwischen den Personen nicht.
         </div>
         <div class="banner-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-calibration">
-            Testton (1000 Hz) abspielen
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-calibration-panel">
+            Grundlautstärke kalibrieren (OS/DAC)
           </button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-stereo-check">
             Links / Rechts prüfen
           </button>
           <button type="button" class="btn btn-ghost btn-sm" id="btn-load-demo">
             Demo-Daten laden
+          </button>
+        </div>
+      </div>
+
+      <!-- OS/DAC Grundlautstärke-Kalibrierung -->
+      <div class="card calibration-panel hidden" id="calibration-panel">
+        <div class="card-header">
+          <div>
+            <h2>Grundlautstärke kalibrieren (OS / DAC)</h2>
+            <p class="hint" style="margin-bottom:0;">
+              Dauerhafter 1000-Hz-Referenzton zum Einstellen deiner System-/DAC-Lautstärke vor dem Test.
+            </p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-close-calibration-panel">
+            Schließen
+          </button>
+        </div>
+
+        <div class="calibration-steps">
+          <div class="cal-step">
+            <span class="cal-step-num">1</span>
+            <div>
+              <strong>Maximalpegel prüfen (-3 dBFS):</strong> Starte den Ton bei <code>-3 dB</code> und drehe deine OS-/DAC-Lautstärke so ein, dass er <strong>deutlich laut, aber noch angenehm</strong> ist.
+            </div>
+          </div>
+          <div class="cal-step">
+            <span class="cal-step-num">2</span>
+            <div>
+              <strong>Untergrenze prüfen (-75 dBFS):</strong> Schalte auf <code>-75 dB</code> — in ruhiger Umgebung sollte der Ton <strong>gerade eben nicht oder kaum hörbar</strong> sein (sonst OS-Lautstärke etwas leiser stellen).
+            </div>
+          </div>
+          <div class="cal-step">
+            <span class="cal-step-num">3</span>
+            <div>
+              <strong>Lautstärke fixieren:</strong> Danach den OS-/DAC-Regler für alle Personen nicht mehr verändern.
+            </div>
+          </div>
+        </div>
+
+        <div class="calibration-controls">
+          <div class="cal-presets">
+            <button type="button" class="btn btn-secondary btn-sm cal-level-btn" data-db="-75">
+              Untergrenze (-75 dB)
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm cal-level-btn" data-db="-40">
+              Komfort (-40 dB)
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm cal-level-btn" data-db="-3">
+              Maximalpegel (-3 dB)
+            </button>
+          </div>
+
+          <div class="cal-slider-wrap">
+            <label for="input-cal-db" class="diagram-control-label">Pegel:</label>
+            <input type="range" id="input-cal-db" min="-85" max="-3" step="1" value="-40" />
+            <span class="cal-db-readout" id="cal-db-readout">-40 dBFS</span>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-sm" id="btn-cal-play-stop">
+            ▶ Referenzton starten (1000 Hz)
           </button>
         </div>
       </div>

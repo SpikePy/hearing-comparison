@@ -123,6 +123,48 @@
     }
 
     /**
+     * Start a continuous calibration sine wave (default 1000 Hz) at `db` dBFS
+     * so the user can smoothly adjust OS/DAC volume while listening.
+     */
+    startContinuousCalibration(db, frequencyHz, channel) {
+      this.stop();
+      const ctx = this.ensureContext();
+      const now = ctx.currentTime;
+
+      const clampedDb = Math.max(this.minDb, Math.min(this.maxDb, Number(db)));
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(frequencyHz || 1000, now);
+
+      const targetGain = Math.max(0.00001, dbToGain(clampedDb));
+      gain.gain.setValueAtTime(0.00001, now);
+      gain.gain.linearRampToValueAtTime(targetGain, now + 0.04);
+
+      osc.connect(gain);
+      connectToChannel(ctx, gain, channel || "both");
+      osc.start(now);
+
+      this.osc = osc;
+      this.gainNode = gain;
+      this.currentDb = clampedDb;
+      this.isPlaying = true;
+    }
+
+    /**
+     * Smoothly adjust the level (in dBFS) of an active continuous calibration tone.
+     */
+    setCalibrationDb(db) {
+      if (!this.isPlaying || !this.gainNode || !this.ctx) return;
+      const clampedDb = Math.max(this.minDb, Math.min(this.maxDb, Number(db)));
+      const targetGain = Math.max(0.00001, dbToGain(clampedDb));
+      const now = this.ctx.currentTime;
+      this.gainNode.gain.cancelScheduledValues(now);
+      this.gainNode.gain.setTargetAtTime(targetGain, now, 0.025);
+      this.currentDb = clampedDb;
+    }
+
+    /**
      * Play a quick left-then-right stereo check so users verify headphone orientation.
      */
     playStereoCheck(onStep, onEnd) {
