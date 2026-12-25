@@ -288,11 +288,7 @@
     const meanLineLayer = el("g", { class: "mean-line-layer" }, svg);
     const hitLayer = el("g", { class: "hit-layer" }, svg);
 
-    seriesList.forEach((series, sIdx) => {
-      // Only offset horizontally when boxplots or individual points are shown for multiple series
-      const useOffset = (opts.showBoxplots || opts.showPoints) && nSeries > 1;
-      const dx = useOffset ? (sIdx - (nSeries - 1) / 2) * stepX : 0;
-
+    seriesList.forEach((series) => {
       const pts = [];
       frequencies.forEach((freq) => {
         const trials = series.getTrials(freq) || [];
@@ -300,12 +296,13 @@
         const stats = computeStats(values);
         if (!stats) return;
 
+        const exactX = xScale(freq);
         pts.push({
           freq,
           stats,
           trials,
-          cx: xScale(freq) + dx,
-          baseX: xScale(freq),
+          cx: exactX,
+          baseX: exactX,
           yMean: yScale(stats.mean),
           yMedian: yScale(stats.median),
           yQ1: yScale(stats.q1),
@@ -385,22 +382,19 @@
         });
       }
 
-      // 3) Optional individual trial dots
+      // 3) Optional individual trial dots (strictly aligned on exact frequency X)
       if (opts.showPoints) {
         pts.forEach((p) => {
-          p.stats.values.forEach((v, idx) => {
-            const jitter = p.stats.values.length > 1
-              ? ((idx / (p.stats.values.length - 1)) - 0.5) * (boxWidth * 0.5)
-              : 0;
+          p.stats.values.forEach((v) => {
             const isOutlier = p.stats.outliers.includes(v);
             el("circle", {
-              cx: p.cx + jitter,
+              cx: p.cx,
               cy: yScale(v),
-              r: isOutlier ? 3.4 : 2.3,
+              r: isOutlier ? 3.5 : 2.5,
               fill: isOutlier ? "#fbbf24" : series.color,
               stroke: "#0f1117",
               "stroke-width": 0.8,
-              "fill-opacity": isOutlier ? 0.95 : 0.78
+              "fill-opacity": isOutlier ? 0.95 : 0.82
             }, boxLayer);
           });
         });
@@ -555,9 +549,9 @@
       const nDiff = computedDiffSeries.length;
       const barW = nDiff > 1 ? Math.max(4, Math.min(10, 22 / nDiff)) : 10;
 
-      computedDiffSeries.forEach(({ series, pts }, dIdx) => {
+      computedDiffSeries.forEach(({ series, pts }) => {
         if (!pts.length) return;
-        const offsetX = nDiff > 1 ? (dIdx - (nDiff - 1) / 2) * (barW + 3) : 0;
+        const offsetX = 0;
 
         // Translucent stem bars from 0 dB to diffMean
         pts.forEach((p) => {
