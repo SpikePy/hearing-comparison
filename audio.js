@@ -1,6 +1,7 @@
 /**
  * Web Audio API engine for pure-tone hearing threshold measurement.
- * Produces smooth dB-linear loudness ramps with click-free attack/release envelopes.
+ * Supports stereo channel routing ("both", "left", "right") via StereoPannerNode
+ * with ChannelMergerNode fallback, plus smooth dB-linear ramps and click-free envelopes.
  */
 (function (global) {
   "use strict";
@@ -10,6 +11,35 @@
 
   function dbToGain(db) {
     return Math.pow(10, db / 20);
+  }
+
+  /**
+   * Connect a mono source node (`gainNode`) to `ctx.destination` routed to
+   * "both", "left", or "right" channel.
+   */
+  function connectToChannel(ctx, gainNode, channel) {
+    const ch = channel === "left" || channel === "right" ? channel : "both";
+    if (typeof ctx.createStereoPanner === "function") {
+      const panner = ctx.createStereoPanner();
+      const panVal = ch === "left" ? -1 : ch === "right" ? 1 : 0;
+      panner.pan.setValueAtTime(panVal, ctx.currentTime);
+      gainNode.connect(panner);
+      panner.connect(ctx.destination);
+      return panner;
+    }
+
+    // Fallback for browsers without StereoPannerNode
+    const merger = ctx.createChannelMerger(2);
+    if (ch === "left") {
+      gainNode.connect(merger, 0, 0);
+    } else if (ch === "right") {
+      gainNode.connect(merger, 0, 1);
+    } else {
+      gainNode.connect(merger, 0, 0);
+      gainNode.connect(merger, 0, 1);
+    }
+    merger.connect(ctx.destination);
+    return merger;
   }
 
   class HearingAudioEngine {
@@ -25,7 +55,7 @@
       this.rampDbPerSec = 6;
       this.currentDb = MIN_DB;
       this.onMaxReached = null;
-      this.calibrationTimeout = null;
+      this.timers = [];
     }
 
     ensureContext() {
@@ -42,10 +72,24 @@
       return this.ctx;
     }
 
+    _scheduleTimeout(fn, ms) {
+      const id = setTimeout(() => {
+        this.timers = this.timers.filter((t) => t !== id);
+        fn();
+      }, ms);
+      this.timers.push(id);
+      return id;
+    }
+
+    _clearTimers() {
+      this.timers.forEach((id) => clearTimeout(id));
+      this.timers = [];
+    }
+
     /**
-     * Play a short 1000 Hz calibration tone at a comfortable moderate level (-30 dBFS).
+     * Play a short 1000 Hz calibration tone on "both", "left", or "right".
      */
-    playCalibrationTone(onEnd) {
+    playCalibrationTone(onEnd, channel) {
       this.stop();
       const ctx = this.ensureContext();
       const now = ctx.currentTime;
@@ -58,30 +102,70 @@
       const targetGain = dbToGain(-30);
       gain.gain.setValueAtTime(0.00001, now);
       gain.gain.linearRampToValueAtTime(targetGain, now + 0.04);
-      gain.gain.setValueAtTime(targetGain, now + 1.4);
-      gain.gain.linearRampToValueAtTime(0.00001, now + 1.55);
+      gain.gain.setValueAtTime(targetGain, now + 1.2);
+      gain.gain.linearRampToValueAtTime(0.00001, now + 1.35);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      connectToChannel(ctx, gain, channel || "both");
       osc.start(now);
-      osc.stop(now + 1.6);
+      osc.stop(now + 1.4);
 
       this.osc = osc;
       this.gainNode = gain;
       this.isPlaying = true;
 
-      this.calibrationTimeout = setTimeout(() => {
+      this._scheduleTimeout(() => {
         this.isPlaying = false;
         this.osc = null;
         this.gainNode = null;
         if (typeof onEnd === "function") onEnd();
-      }, 1620);
+      }, 1420);
+    }
+
+    /**
+     * Play a quick left-then-right stereo check so users verify headphone orientation.
+     */
+    playStereoCheck(onStep, onEnd) {
+      this.stop();
+      const ctx = this.ensureContext();
+
+      const playBeep = (freq, ch, startOffset, dur) => {
+        const now = ctx.currentTime + startOffset;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now);
+
+        const targetGain = dbToGain(-28);
+        gain.gain.setValueAtTime(0.00001, now);
+        gain.gain.linearRampToValueAtTime(targetGain, now + 0.03);
+        gain.gain.setValueAtTime(targetGain, now + dur - 0.04);
+        gain.gain.linearRampToValueAtTime(0.00001, now + dur);
+
+        osc.connect(gain);
+        connectToChannel(ctx, gain, ch);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      };
+
+      if (typeof onStep === "function") onStep("left");
+      playBeep(660, "left", 0, 0.75);
+
+      this._scheduleTimeout(() => {
+        if (typeof onStep === "function") onStep("right");
+      }, 950);
+      playBeep(880, "right", 0.95, 0.75);
+
+      this._scheduleTimeout(() => {
+        if (typeof onEnd === "function") onEnd();
+      }, 1800);
     }
 
     /**
      * Start a pure tone at `frequencyHz` ramping smoothly from MIN_DB to MAX_DB.
+     * `channel` may be "both", "left", or "right".
      */
-    startRamp(frequencyHz, rampDbPerSec, onMaxReached) {
+    startRamp(frequencyHz, rampDbPerSec, channel, onMaxReached) {
       this.stop();
       const ctx = this.ensureContext();
       const now = ctx.currentTime;
@@ -108,7 +192,7 @@
       gain.gain.exponentialRampToValueAtTime(endGain, now + 0.02 + durationSec);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      connectToChannel(ctx, gain, channel || "both");
       osc.start(now);
 
       this.osc = osc;
@@ -148,10 +232,7 @@
      * Smoothly stop any active tone to avoid speaker pops.
      */
     stop() {
-      if (this.calibrationTimeout) {
-        clearTimeout(this.calibrationTimeout);
-        this.calibrationTimeout = null;
-      }
+      this._clearTimers();
       if (this.rafId) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;

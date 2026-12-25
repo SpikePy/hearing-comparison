@@ -647,6 +647,30 @@ select:focus {
   border-color: var(--border);
 }
 
+.pill-ear-left {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.pill-ear-right {
+  background: rgba(244, 63, 94, 0.16);
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.45);
+}
+
+.pill-ear-both {
+  background: rgba(168, 85, 247, 0.15);
+  color: #d8b4fe;
+  border-color: rgba(168, 85, 247, 0.35);
+}
+
+.legend-swatch.dashed {
+  background: transparent !important;
+  border-top: 3px dashed currentColor;
+  height: 0;
+}
+
 /* Sound Visualizer */
 .sound-visualizer {
   position: relative;

@@ -48,6 +48,9 @@
           <button type="button" class="btn btn-secondary btn-sm" id="btn-calibration">
             Testton (1000 Hz) abspielen
           </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-stereo-check">
+            Links / Rechts prüfen
+          </button>
           <button type="button" class="btn btn-ghost btn-sm" id="btn-load-demo">
             Demo-Daten laden
           </button>
@@ -106,6 +109,15 @@
                 <option value="6" selected>Normal (6 dB/s — empfohlen)</option>
                 <option value="9">Schnell (9 dB/s — kürzerer Test)</option>
               </select>
+            </div>
+
+            <div class="form-group">
+              <label for="input-ear-mode">Ohrmodus</label>
+              <select id="input-ear-mode">
+                <option value="both" selected>Beide Ohren gleichzeitig (Stereo)</option>
+                <option value="separate">Je Ohr getrennt (Links &amp; Rechts)</option>
+              </select>
+              <span class="field-hint">Getrennt misst linkes und rechtes Ohr separat</span>
             </div>
 
             <div class="form-group">
@@ -181,6 +193,7 @@
 
           <div class="stage-center" id="stage-center">
             <div class="trial-meta">
+              <span class="pill pill-ear" id="stage-ear-label">Beide Ohren</span>
               <span class="pill" id="stage-freq-label">Bereit</span>
               <span class="pill pill-muted" id="stage-trial-label">—</span>
             </div>
@@ -239,6 +252,14 @@
           </p>
         </div>
         <div class="toolbar-actions">
+          <div class="inline-control hidden" id="results-ear-filter-wrap">
+            <label for="select-results-ear-filter">Ohr-Ansicht:</label>
+            <select id="select-results-ear-filter">
+              <option value="all" selected>Links &amp; Rechts</option>
+              <option value="left">Nur Links (L)</option>
+              <option value="right">Nur Rechts (R)</option>
+            </select>
+          </div>
           <label class="toggle-label">
             <input type="checkbox" id="toggle-audiogram-axis" />
             <span>Audiogramm-Achse (leise oben)</span>
