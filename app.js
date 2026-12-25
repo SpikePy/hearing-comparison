@@ -1697,12 +1697,14 @@
     launchNextTrial();
   }
 
-  function startWaitingAndRamp() {
+  function startWaitingAndRamp(afterPreview) {
     if (!runner.currentItem) return;
     runner.phase = "waiting";
     updateStageUI();
 
-    const delayMs = 700 + Math.floor(Math.random() * 900);
+    const baseDelayMs = afterPreview ? 1000 : 700;
+    const jitterMs = afterPreview ? 400 : 900;
+    const delayMs = baseDelayMs + Math.floor(Math.random() * jitterMs);
     runner.delayTimer = setTimeout(() => {
       runner.delayTimer = null;
       if (runner.phase !== "waiting" || !runner.currentItem) return;
@@ -1740,10 +1742,10 @@
       updateStageUI();
       audio.playPreviewTone(runner.currentItem.freq, runner.currentItem.channel, () => {
         if (runner.phase !== "preview") return;
-        startWaitingAndRamp();
+        startWaitingAndRamp(true);
       });
     } else {
-      startWaitingAndRamp();
+      startWaitingAndRamp(false);
     }
   }
 
