@@ -18,7 +18,8 @@ Eine lokale, rein clientseitige Webanwendung (ohne externe Abhängigkeiten oder 
 ## Nutzung
 
 ### Online (GitHub Pages)
-Die Anwendung kann direkt im Browser über GitHub Pages genutzt werden (Link wird nach dem Deployment automatisch aktiv).
+Die Anwendung ist direkt im Browser über GitHub Pages verfügbar:
+**[https://spikepy.github.io/hearing-comparison/](https://spikepy.github.io/hearing-comparison/)**
 
 ### Lokal ausführen
 Da die Anwendung komplett ohne Build-Tools und externe Bibliotheken auskommt, genügt einer der folgenden Wege:
