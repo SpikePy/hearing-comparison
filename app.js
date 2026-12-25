@@ -6,6 +6,8 @@
   "use strict";
 
   const STORAGE_KEY = "hoervergleich_state_v1";
+  const PREFS_STORAGE_KEY = "hoervergleich_prefs_v1";
+  const PRESETS_STORAGE_KEY = "hoervergleich_presets_v1";
   const PALETTE = [
     "#4f8cff", // Blue
     "#22c55e", // Green
@@ -42,8 +44,62 @@
     window.HearingCharts;
 
   // ==================== STATE & MIGRATION ====================
+  function getDefaultViewPrefs() {
+    return {
+      audiogramAxis: false,
+      showPoints: true,
+      comparisonBands: true,
+      resultsEarFilter: "all"
+    };
+  }
+
+  function loadStoredPrefs() {
+    try {
+      const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveStoredPrefs(config, viewPrefs) {
+    try {
+      localStorage.setItem(
+        PREFS_STORAGE_KEY,
+        JSON.stringify({
+          config,
+          viewPrefs,
+          updatedAt: new Date().toISOString()
+        })
+      );
+      flashSavedIndicator();
+    } catch (_) {
+      // Ignore storage quota errors
+    }
+  }
+
+  function loadPresets() {
+    try {
+      const raw = localStorage.getItem(PRESETS_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function savePresets(list) {
+    try {
+      localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(list));
+    } catch (_) {
+      // Ignore storage quota errors
+    }
+  }
+
   function createDefaultState() {
-    const config = {
+    const stored = loadStoredPrefs();
+    const baseConfig = {
       personCount: 2,
       freqCount: 8,
       trialsPerFreq: 5,
@@ -53,11 +109,12 @@
       earMode: "both", // "both" | "separate"
       orderMode: "shuffled"
     };
+    const config = stored && stored.config ? Object.assign({}, baseConfig, stored.config) : baseConfig;
     const frequencies = generateFrequencies(config.minFreq, config.maxFreq, config.freqCount);
-    const persons = [
-      createPerson(0, "Person 1"),
-      createPerson(1, "Person 2")
-    ];
+    const persons = [];
+    for (let i = 0; i < config.personCount; i++) {
+      persons.push(createPerson(i, `Person ${i + 1}`));
+    }
     return {
       config,
       frequencies,
@@ -170,6 +227,9 @@
   }
 
   let state = loadState();
+  let viewPrefs = Object.assign(getDefaultViewPrefs(), (loadStoredPrefs() && loadStoredPrefs().viewPrefs) || {});
+  let presets = loadPresets();
+  let savedIndicatorTimer = null;
 
   // Runtime test runner state (not persisted)
   const runner = {
@@ -205,6 +265,10 @@
     previewFreqTotal: document.getElementById("preview-freq-total"),
     previewDurationEst: document.getElementById("preview-duration-est"),
     freqChips: document.getElementById("freq-chips"),
+    prefsSavedIndicator: document.getElementById("prefs-saved-indicator"),
+    selectPreset: document.getElementById("select-preset"),
+    btnSavePreset: document.getElementById("btn-save-preset"),
+    btnDeletePreset: document.getElementById("btn-delete-preset"),
     btnCalibration: document.getElementById("btn-calibration"),
     btnStereoCheck: document.getElementById("btn-stereo-check"),
     btnLoadDemo: document.getElementById("btn-load-demo"),
@@ -299,6 +363,56 @@
   }
 
   // ==================== SETUP VIEW ====================
+  function flashSavedIndicator(customText) {
+    if (!els.prefsSavedIndicator) return;
+    els.prefsSavedIndicator.textContent = customText || "✓ Lokal gespeichert";
+    els.prefsSavedIndicator.style.opacity = "1";
+    if (savedIndicatorTimer) clearTimeout(savedIndicatorTimer);
+    savedIndicatorTimer = setTimeout(() => {
+      if (els.prefsSavedIndicator) {
+        els.prefsSavedIndicator.textContent = "✓ Lokal gespeichert";
+      }
+    }, 2000);
+  }
+
+  function renderPresetSelector() {
+    if (!els.selectPreset) return;
+    const prev = els.selectPreset.value;
+    els.selectPreset.innerHTML = '<option value="">— Voreinstellung laden —</option>';
+    presets.forEach((p) => {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      const earTxt = p.config.earMode === "separate" ? "L/R" : "Stereo";
+      opt.textContent = `${p.name} (${p.config.personCount} Pers., ${p.config.freqCount} Freq., ${p.config.trialsPerFreq}×, ${earTxt})`;
+      els.selectPreset.appendChild(opt);
+    });
+    if (presets.some((p) => p.id === prev)) {
+      els.selectPreset.value = prev;
+    }
+    els.btnDeletePreset.classList.toggle("hidden", !els.selectPreset.value);
+  }
+
+  function applyConfigObject(newCfg) {
+    state.config = Object.assign({}, state.config, newCfg);
+    state.frequencies = generateFrequencies(
+      state.config.minFreq,
+      state.config.maxFreq,
+      state.config.freqCount
+    );
+    while (state.persons.length < state.config.personCount) {
+      state.persons.push(createPerson(state.persons.length));
+    }
+    if (state.persons.length > state.config.personCount) {
+      state.persons = state.persons.slice(0, state.config.personCount);
+    }
+    if (state.activePersonIndex >= state.persons.length) {
+      state.activePersonIndex = 0;
+    }
+    saveState();
+    saveStoredPrefs(state.config, viewPrefs);
+    renderSetup();
+  }
+
   function syncConfigFromInputs() {
     const personCount = Math.max(1, Math.min(10, parseInt(els.personCount.value, 10) || 1));
     const freqCount = Math.max(2, Math.min(20, parseInt(els.freqCount.value, 10) || 8));
@@ -332,6 +446,7 @@
     }
 
     saveState();
+    saveStoredPrefs(state.config, viewPrefs);
     renderSetupListsAndPreview();
   }
 
@@ -344,6 +459,7 @@
     els.rampSpeed.value = String(state.config.rampSpeed);
     els.earMode.value = state.config.earMode || "both";
     els.orderMode.value = state.config.orderMode;
+    renderPresetSelector();
     renderSetupListsAndPreview();
   }
 
@@ -409,6 +525,58 @@
     input.addEventListener("change", syncConfigFromInputs);
   });
 
+  els.btnSavePreset.addEventListener("click", () => {
+    syncConfigFromInputs();
+    const defaultName = `Setup ${presets.length + 1}`;
+    const name = prompt("Name für diese Voreinstellung:", defaultName);
+    if (!name || !name.trim()) return;
+    const cleanName = name.trim().slice(0, 40);
+    const existing = presets.find((p) => p.name.toLowerCase() === cleanName.toLowerCase());
+    if (existing) {
+      existing.config = { ...state.config };
+      existing.updatedAt = new Date().toISOString();
+    } else {
+      presets.push({
+        id: "preset_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        name: cleanName,
+        config: { ...state.config },
+        updatedAt: new Date().toISOString()
+      });
+    }
+    savePresets(presets);
+    renderPresetSelector();
+    const saved = presets.find((p) => p.name.toLowerCase() === cleanName.toLowerCase());
+    if (saved) {
+      els.selectPreset.value = saved.id;
+      els.btnDeletePreset.classList.remove("hidden");
+    }
+    flashSavedIndicator(`✓ „${cleanName}“ gespeichert`);
+  });
+
+  els.selectPreset.addEventListener("change", () => {
+    const id = els.selectPreset.value;
+    els.btnDeletePreset.classList.toggle("hidden", !id);
+    if (!id) return;
+    const found = presets.find((p) => p.id === id);
+    if (found && found.config) {
+      applyConfigObject(found.config);
+      els.selectPreset.value = id;
+      els.btnDeletePreset.classList.remove("hidden");
+      flashSavedIndicator(`✓ „${found.name}“ geladen`);
+    }
+  });
+
+  els.btnDeletePreset.addEventListener("click", () => {
+    const id = els.selectPreset.value;
+    const found = presets.find((p) => p.id === id);
+    if (!found) return;
+    if (!confirm(`Gespeicherte Voreinstellung „${found.name}“ löschen?`)) return;
+    presets = presets.filter((p) => p.id !== id);
+    savePresets(presets);
+    els.selectPreset.value = "";
+    renderPresetSelector();
+  });
+
   els.btnCalibration.addEventListener("click", () => {
     els.btnCalibration.disabled = true;
     els.btnCalibration.textContent = "Testton läuft (1000 Hz)...";
@@ -449,7 +617,7 @@
   });
 
   els.btnResetAll.addEventListener("click", () => {
-    if (!confirm("Wirklich alle Personen, Einstellungen und Messdaten zurücksetzen?")) return;
+    if (!confirm("Alle Messdaten löschen? (Deine gespeicherten Voreinstellungen bleiben erhalten.)")) return;
     stopRunner();
     state = createDefaultState();
     saveState();
@@ -1181,13 +1349,33 @@
     els.resultsTableContainer.innerHTML = html;
   }
 
+  function syncViewPrefsFromControls() {
+    viewPrefs = {
+      audiogramAxis: els.toggleAudiogramAxis.checked,
+      showPoints: els.toggleShowPoints.checked,
+      comparisonBands: els.toggleComparisonBands.checked,
+      resultsEarFilter: els.selectResultsEarFilter.value || "all"
+    };
+    saveStoredPrefs(state.config, viewPrefs);
+  }
+
+  function applyViewPrefsToControls() {
+    els.toggleAudiogramAxis.checked = Boolean(viewPrefs.audiogramAxis);
+    els.toggleShowPoints.checked = viewPrefs.showPoints !== false;
+    els.toggleComparisonBands.checked = viewPrefs.comparisonBands !== false;
+    els.selectResultsEarFilter.value = viewPrefs.resultsEarFilter || "all";
+  }
+
   [
     els.toggleAudiogramAxis,
     els.toggleShowPoints,
     els.toggleComparisonBands,
     els.selectResultsEarFilter
   ].forEach((elControl) => {
-    elControl.addEventListener("change", renderResultsView);
+    elControl.addEventListener("change", () => {
+      syncViewPrefsFromControls();
+      renderResultsView();
+    });
   });
 
   els.btnDownloadComparisonSvg.addEventListener("click", () => {
@@ -1292,5 +1480,7 @@
   }
 
   // ==================== INIT ====================
+  applyViewPrefsToControls();
+  saveStoredPrefs(state.config, viewPrefs);
   renderSetup();
 })();

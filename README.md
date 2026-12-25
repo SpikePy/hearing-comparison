@@ -14,7 +14,7 @@ Eine lokale, rein clientseitige Webanwendung (ohne externe Abhängigkeiten oder 
   - **Pro Person:** Boxplot je Frequenz (Minimum/Maximum-Whisker, Q1–Q3-Box, Median, Einzelmessungen & Ausreißer) sowie **verbundene Mittelwerte** als klar erkennbarer Frequenzverlauf — im getrennten Ohrmodus als gepaarte **Links (Blau, durchgezogen)** & **Rechts (Rot, gestrichelt)** Boxplots mit Filteroption.
   - **Direkter Vergleich:** Überlagerte Mittelwert-Frequenzverläufe aller Personen inkl. optionalem Q1–Q3-Streuungsband und Ohr-Filter (Links & Rechts / Nur Links / Nur Rechts).
   - Umschaltbare Y-Achse (Standard vs. Audiogramm-Stil mit leisen Werten oben) sowie interaktive Tooltips.
-- **Speichern & Exportieren:** Automatisches Speichern im Browser (`localStorage`), Export/Import als **JSON**, Tabellen-Export als **CSV**, Diagramm-Export als **SVG** sowie eingebaute **Demo-Daten**.
+- **Speichern, Voreinstellungen & Exportieren:** Automatisches lokales Speichern aller Messdaten, Messparameter und Diagramm-Ansichtseinstellungen im Browser (`localStorage`), eigene **benannte Voreinstellungen (Presets)** speichern/laden/löschen, Export/Import als **JSON**, Tabellen-Export als **CSV**, Diagramm-Export als **SVG** sowie eingebaute **Demo-Daten**.
 
 ## Nutzung
 

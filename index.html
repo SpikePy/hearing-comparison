@@ -75,6 +75,21 @@
         <div class="card">
           <div class="card-header">
             <h2>Messparameter</h2>
+            <span class="saved-indicator" id="prefs-saved-indicator" aria-live="polite">
+              ✓ Lokal gespeichert
+            </span>
+          </div>
+
+          <div class="preset-bar">
+            <select id="select-preset" aria-label="Gespeicherte Voreinstellung wählen">
+              <option value="">— Voreinstellung laden —</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-save-preset">
+              Als Voreinstellung speichern
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm text-danger hidden" id="btn-delete-preset">
+              Löschen
+            </button>
           </div>
 
           <div class="form-grid">
