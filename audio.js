@@ -165,6 +165,17 @@
     }
 
     /**
+     * Smoothly adjust the frequency (in Hz) of an active continuous calibration tone.
+     */
+    setCalibrationFrequency(frequencyHz) {
+      if (!this.isPlaying || !this.osc || !this.ctx) return;
+      const clampedHz = Math.max(20, Math.min(20000, Number(frequencyHz) || 1000));
+      const now = this.ctx.currentTime;
+      this.osc.frequency.cancelScheduledValues(now);
+      this.osc.frequency.setTargetAtTime(clampedHz, now, 0.015);
+    }
+
+    /**
      * Play a quick left-then-right stereo check so users verify headphone orientation.
      */
     playStereoCheck(onStep, onEnd) {
