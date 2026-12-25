@@ -1414,11 +1414,40 @@ select:focus {
   font-size: 0.85rem;
 }
 
+.results-filter-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
 .person-filter-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
+}
+
+.ear-filter-chips {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--border);
+  margin: 0 4px;
+}
+
+.ear-filter-chip[data-ear="left"].active {
+  border-color: #38bdf8;
+}
+
+.ear-filter-chip[data-ear="right"].active {
+  border-color: #f43f5e;
 }
 
 .person-filter-chip {

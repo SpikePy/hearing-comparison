@@ -357,7 +357,8 @@
 
     // Results
     resultsEarFilterWrap: document.getElementById("results-ear-filter-wrap"),
-    selectResultsEarFilter: document.getElementById("select-results-ear-filter"),
+    btnEarFilterLeft: document.getElementById("btn-ear-filter-left"),
+    btnEarFilterRight: document.getElementById("btn-ear-filter-right"),
     toggleShowBoxplots: document.getElementById("toggle-show-boxplots"),
     toggleShowMeans: document.getElementById("toggle-show-means"),
     toggleAudiogramAxis: document.getElementById("toggle-audiogram-axis"),
@@ -1993,10 +1994,50 @@
 
   function getVisibleResultsChannels() {
     if (state.config.earMode !== "separate") return ["both"];
-    const filter = els.selectResultsEarFilter.value;
+    const filter = viewPrefs.resultsEarFilter || "all";
     if (filter === "left") return ["left"];
     if (filter === "right") return ["right"];
     return ["left", "right"];
+  }
+
+  function updateEarFilterChipsUI() {
+    if (!els.btnEarFilterLeft || !els.btnEarFilterRight) return;
+    const filter = viewPrefs.resultsEarFilter || "all";
+    const leftOn = filter === "all" || filter === "left";
+    const rightOn = filter === "all" || filter === "right";
+    els.btnEarFilterLeft.classList.toggle("active", leftOn);
+    els.btnEarFilterLeft.setAttribute("aria-pressed", String(leftOn));
+    els.btnEarFilterRight.classList.toggle("active", rightOn);
+    els.btnEarFilterRight.setAttribute("aria-pressed", String(rightOn));
+  }
+
+  function toggleEarFilterChip(ear) {
+    const cur = viewPrefs.resultsEarFilter || "all";
+    let leftOn = cur === "all" || cur === "left";
+    let rightOn = cur === "all" || cur === "right";
+
+    if (ear === "left") {
+      // If Left is the only active ear, clicking it restores Both; otherwise toggle Left
+      if (leftOn && !rightOn) {
+        rightOn = true;
+      } else {
+        leftOn = !leftOn;
+      }
+    } else {
+      if (rightOn && !leftOn) {
+        leftOn = true;
+      } else {
+        rightOn = !rightOn;
+      }
+    }
+
+    if (leftOn && rightOn) viewPrefs.resultsEarFilter = "all";
+    else if (leftOn) viewPrefs.resultsEarFilter = "left";
+    else viewPrefs.resultsEarFilter = "right";
+
+    updateEarFilterChipsUI();
+    saveStoredPrefs(state.config, viewPrefs, state.frequencies);
+    renderResultsView();
   }
 
   function showTooltip(ev, label, color, freq, stats, trials) {
@@ -2376,7 +2417,7 @@
       showPoints: els.toggleShowPoints.checked,
       comparisonBands: els.toggleComparisonBands.checked,
       showLrDiff: els.toggleShowLrDiff.checked,
-      resultsEarFilter: els.selectResultsEarFilter.value || "all"
+      resultsEarFilter: viewPrefs.resultsEarFilter || "all"
     };
     saveStoredPrefs(state.config, viewPrefs, state.frequencies);
   }
@@ -2388,7 +2429,7 @@
     els.toggleShowPoints.checked = viewPrefs.showPoints !== false;
     els.toggleComparisonBands.checked = Boolean(viewPrefs.comparisonBands);
     els.toggleShowLrDiff.checked = Boolean(viewPrefs.showLrDiff);
-    els.selectResultsEarFilter.value = viewPrefs.resultsEarFilter || "all";
+    updateEarFilterChipsUI();
   }
 
   [
@@ -2397,14 +2438,16 @@
     els.toggleAudiogramAxis,
     els.toggleShowPoints,
     els.toggleComparisonBands,
-    els.toggleShowLrDiff,
-    els.selectResultsEarFilter
+    els.toggleShowLrDiff
   ].forEach((elControl) => {
     elControl.addEventListener("change", () => {
       syncViewPrefsFromControls();
       renderResultsView();
     });
   });
+
+  els.btnEarFilterLeft.addEventListener("click", () => toggleEarFilterChip("left"));
+  els.btnEarFilterRight.addEventListener("click", () => toggleEarFilterChip("right"));
 
   els.btnSelectAllPersons.addEventListener("click", () => {
     hiddenPersonIds.clear();

@@ -412,14 +412,6 @@
           </p>
         </div>
         <div class="toolbar-actions">
-          <div class="inline-control hidden" id="results-ear-filter-wrap">
-            <label for="select-results-ear-filter">Ear View:</label>
-            <select id="select-results-ear-filter">
-              <option value="all" selected>Left &amp; Right</option>
-              <option value="left">Left Only (L)</option>
-              <option value="right">Right Only (R)</option>
-            </select>
-          </div>
           <label class="toggle-label">
             <input type="checkbox" id="toggle-audiogram-axis" />
             <span>Audiogram Axis</span>
@@ -483,7 +475,20 @@
               </button>
             </div>
           </div>
-          <div id="person-filter-chips" class="person-filter-chips" role="group" aria-label="Filter participants"></div>
+          <div class="results-filter-row">
+            <div id="person-filter-chips" class="person-filter-chips" role="group" aria-label="Filter participants"></div>
+            <div id="results-ear-filter-wrap" class="ear-filter-chips hidden" role="group" aria-label="Filter ear channels">
+              <span class="filter-divider" aria-hidden="true"></span>
+              <button type="button" class="person-filter-chip ear-filter-chip active" id="btn-ear-filter-left" data-ear="left" aria-pressed="true">
+                <span class="legend-swatch" style="background:#38bdf8;"></span>
+                <span>Left (L)</span>
+              </button>
+              <button type="button" class="person-filter-chip ear-filter-chip active" id="btn-ear-filter-right" data-ear="right" aria-pressed="true">
+                <span class="legend-swatch dashed" style="color:#f43f5e;"></span>
+                <span>Right (R)</span>
+              </button>
+            </div>
+          </div>
           <div id="comparison-legend" class="chart-legend"></div>
           <div id="comparison-chart-container" class="chart-container"></div>
         </div>
