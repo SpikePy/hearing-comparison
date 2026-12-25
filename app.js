@@ -51,6 +51,7 @@
       showMeans: true,
       showPoints: true,
       comparisonBands: false,
+      showLrDiff: false,
       resultsEarFilter: "all"
     };
   }
@@ -362,6 +363,8 @@
     toggleAudiogramAxis: document.getElementById("toggle-audiogram-axis"),
     toggleShowPoints: document.getElementById("toggle-show-points"),
     toggleComparisonBands: document.getElementById("toggle-comparison-bands"),
+    wrapToggleLrDiff: document.getElementById("wrap-toggle-lr-diff"),
+    toggleShowLrDiff: document.getElementById("toggle-show-lr-diff"),
     btnSelectAllPersons: document.getElementById("btn-select-all-persons"),
     btnSelectNonePersons: document.getElementById("btn-select-none-persons"),
     personFilterChips: document.getElementById("person-filter-chips"),
@@ -2029,13 +2032,62 @@
     els.tooltip.style.top = Math.max(8, top) + "px";
   }
 
+  function formatSignedDb(val) {
+    const sign = val > 0.05 ? "+" : "";
+    return `${sign}${val.toFixed(1)} dB`;
+  }
+
+  function showDiffTooltip(ev, label, color, freq, diff) {
+    els.tooltip.innerHTML = `
+      <div class="tooltip-title">
+        <span class="color-dot" style="background:${color}"></span>
+        <span>${escapeHtml(label)} (R − L) — ${formatFreq(freq)}</span>
+      </div>
+      <div class="tooltip-row"><span>Δ (R−L) Mean:</span><strong>${formatSignedDb(diff.diffMean)}</strong></div>
+      <div class="tooltip-row"><span>Δ (R−L) Median:</span><strong>${formatSignedDb(diff.diffMedian)}</strong></div>
+      <div class="tooltip-row"><span>Right Mean / Med:</span><strong>${formatDb(diff.rightMean)} / ${formatDb(diff.rightMedian)}</strong></div>
+      <div class="tooltip-row"><span>Left Mean / Med:</span><strong>${formatDb(diff.leftMean)} / ${formatDb(diff.leftMedian)}</strong></div>
+    `;
+
+    els.tooltip.classList.remove("hidden");
+    const pad = 14;
+    const rect = els.tooltip.getBoundingClientRect();
+    let left = ev.clientX + pad;
+    let top = ev.clientY + pad;
+    if (left + rect.width > window.innerWidth - 10) {
+      left = ev.clientX - rect.width - pad;
+    }
+    if (top + rect.height > window.innerHeight - 10) {
+      top = ev.clientY - rect.height - pad;
+    }
+    els.tooltip.style.left = Math.max(8, left) + "px";
+    els.tooltip.style.top = Math.max(8, top) + "px";
+  }
+
   function hideTooltip() {
     els.tooltip.classList.add("hidden");
+  }
+
+  function computePersonLrDiff(person, freq) {
+    const leftTrials = getTrials(person, freq, "left");
+    const rightTrials = getTrials(person, freq, "right");
+    const leftStats = computeStats(leftTrials.map((t) => (typeof t === "number" ? t : t.db)));
+    const rightStats = computeStats(rightTrials.map((t) => (typeof t === "number" ? t : t.db)));
+    if (!leftStats || !rightStats) return null;
+    return {
+      diffMean: rightStats.mean - leftStats.mean,
+      diffMedian: rightStats.median - leftStats.median,
+      leftMean: leftStats.mean,
+      rightMean: rightStats.mean,
+      leftMedian: leftStats.median,
+      rightMedian: rightStats.median
+    };
   }
 
   function renderResultsView() {
     const isSeparate = state.config.earMode === "separate";
     els.resultsEarFilterWrap.classList.toggle("hidden", !isSeparate);
+    els.wrapToggleLrDiff.classList.toggle("hidden", !isSeparate);
 
     const hasData = hasAnyMeasurements();
     els.resultsEmpty.classList.toggle("hidden", hasData);
@@ -2047,6 +2099,7 @@
     const showMeans = els.toggleShowMeans.checked;
     const showPoints = els.toggleShowPoints.checked;
     const showBands = els.toggleComparisonBands.checked;
+    const showLrDiff = isSeparate && els.toggleShowLrDiff.checked;
     const visibleChannels = getVisibleResultsChannels();
     const selectedPersons = getSelectedPersons();
 
@@ -2068,9 +2121,17 @@
       });
     });
 
-    // Legend for unified chart (shows dashed vs solid when L & R are active)
+    const diffSeriesList = showLrDiff
+      ? selectedPersons.map((person) => ({
+          label: person.name,
+          color: person.color,
+          getDiff: (freq) => computePersonLrDiff(person, freq)
+        }))
+      : [];
+
+    // Legend for unified chart (shows dashed vs solid when L & R or Diff are active)
     els.comparisonLegend.innerHTML = "";
-    if (isSeparate && chartSeries.length > 0) {
+    if (isSeparate && chartSeries.length > 0 && (showBoxplots || showMeans || showPoints || showBands)) {
       chartSeries.forEach((s) => {
         const item = document.createElement("span");
         item.className = "legend-item";
@@ -2079,6 +2140,12 @@
           : `<span class="legend-swatch" style="background:${s.color}"></span>${escapeHtml(s.label)}`;
         els.comparisonLegend.appendChild(item);
       });
+    }
+    if (showLrDiff && diffSeriesList.length > 0) {
+      const diffNote = document.createElement("span");
+      diffNote.className = "legend-item";
+      diffNote.innerHTML = `<span class="legend-swatch" style="background:#fbbf24;"></span>Δ (R − L) Mean (right axis)`;
+      els.comparisonLegend.appendChild(diffNote);
     }
 
     lastComparisonSvg = renderUnifiedChart(
@@ -2091,7 +2158,10 @@
         showMeans,
         showPoints,
         showBands,
+        showLrDiff,
+        diffSeriesList,
         onHover: showTooltip,
+        onHoverDiff: showDiffTooltip,
         onLeave: hideTooltip
       }
     );
@@ -2187,21 +2257,31 @@
   }
 
   function renderDataTable(personsList, visibleChannels) {
+    const isSeparate = state.config.earMode === "separate";
     const rows = [];
     const sortedFreqs = [...state.frequencies].sort((a, b) => a - b);
 
     personsList.forEach((person) => {
       let personRowIdx = 0;
       sortedFreqs.forEach((freq) => {
+        const freqRows = [];
         visibleChannels.forEach((ch) => {
           const trials = getTrials(person, freq, ch);
           const vals = trials.map((t) => (typeof t === "number" ? t : t.db));
           const stats = computeStats(vals);
           if (stats) {
-            rows.push({ person, channel: ch, freq, stats, skipped: false, rowIdx: personRowIdx++ });
+            freqRows.push({ person, channel: ch, freq, stats, skipped: false, rowIdx: personRowIdx++ });
           } else if (isFreqSkipped(person, freq, ch)) {
-            rows.push({ person, channel: ch, freq, stats: null, skipped: true, rowIdx: personRowIdx++ });
+            freqRows.push({ person, channel: ch, freq, stats: null, skipped: true, rowIdx: personRowIdx++ });
           }
+        });
+
+        const diff = isSeparate ? computePersonLrDiff(person, freq) : null;
+        freqRows.forEach((r, idx) => {
+          r.diff = diff;
+          r.isFirstInFreqGroup = idx === 0;
+          r.freqGroupSize = freqRows.length;
+          rows.push(r);
         });
       });
     });
@@ -2210,6 +2290,10 @@
       els.resultsTableContainer.innerHTML = "<p class='hint'>No data.</p>";
       return;
     }
+
+    const diffHeaders = isSeparate
+      ? `<th>Δ (R−L) Mean</th><th>Δ (R−L) Median</th>`
+      : "";
 
     const html = `
       <table class="data-table">
@@ -2224,13 +2308,31 @@
             <th>Q1 – Q3</th>
             <th>Min – Max</th>
             <th>Std. Dev.</th>
+            ${diffHeaders}
           </tr>
         </thead>
         <tbody>
           ${rows
-            .map(({ person, channel, freq, stats, rowIdx }) => {
+            .map(({ person, channel, freq, stats, rowIdx, diff, isFirstInFreqGroup, freqGroupSize }) => {
               const bg = hexToRgba(person.color, rowIdx % 2 === 0 ? 0.06 : 0.14);
               const firstCellStyle = `border-left: 3px solid ${person.color};`;
+
+              let diffCells = "";
+              if (isSeparate && isFirstInFreqGroup) {
+                const spanAttr = freqGroupSize > 1 ? ` rowspan="${freqGroupSize}"` : "";
+                if (diff) {
+                  const meanWarn = Math.abs(diff.diffMean) >= 5 ? " diff-cell-warn" : "";
+                  const medWarn = Math.abs(diff.diffMedian) >= 5 ? " diff-cell-warn" : "";
+                  diffCells = `
+                    <td class="diff-cell${meanWarn}"${spanAttr}>${formatSignedDb(diff.diffMean)}</td>
+                    <td class="diff-cell${medWarn}"${spanAttr}>${formatSignedDb(diff.diffMedian)}</td>`;
+                } else {
+                  diffCells = `
+                    <td class="diff-cell muted"${spanAttr}>—</td>
+                    <td class="diff-cell muted"${spanAttr}>—</td>`;
+                }
+              }
+
               return stats
                 ? `
             <tr style="background:${bg};">
@@ -2246,6 +2348,7 @@
               <td>${formatDb(stats.q1)} to ${formatDb(stats.q3)}</td>
               <td>${formatDb(stats.min)} to ${formatDb(stats.max)}</td>
               <td>± ${stats.std.toFixed(1)} dB</td>
+              ${diffCells}
             </tr>`
                 : `
             <tr style="background:${bg};">
@@ -2256,6 +2359,7 @@
               <td>${EAR_SHORT[channel]}</td>
               <td>${formatFreq(freq)}</td>
               <td colspan="6" class="muted">Skipped</td>
+              ${diffCells}
             </tr>`;
             })
             .join("")}
@@ -2272,6 +2376,7 @@
       showMeans: els.toggleShowMeans.checked,
       showPoints: els.toggleShowPoints.checked,
       comparisonBands: els.toggleComparisonBands.checked,
+      showLrDiff: els.toggleShowLrDiff.checked,
       resultsEarFilter: els.selectResultsEarFilter.value || "all"
     };
     saveStoredPrefs(state.config, viewPrefs, state.frequencies);
@@ -2283,6 +2388,7 @@
     els.toggleShowMeans.checked = viewPrefs.showMeans !== false;
     els.toggleShowPoints.checked = viewPrefs.showPoints !== false;
     els.toggleComparisonBands.checked = Boolean(viewPrefs.comparisonBands);
+    els.toggleShowLrDiff.checked = Boolean(viewPrefs.showLrDiff);
     els.selectResultsEarFilter.value = viewPrefs.resultsEarFilter || "all";
   }
 
@@ -2292,6 +2398,7 @@
     els.toggleAudiogramAxis,
     els.toggleShowPoints,
     els.toggleComparisonBands,
+    els.toggleShowLrDiff,
     els.selectResultsEarFilter
   ].forEach((elControl) => {
     elControl.addEventListener("change", () => {

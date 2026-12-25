@@ -220,6 +220,7 @@
   /**
    * Render the unified interactive comparison & boxplot chart.
    * `seriesList`: array of { label, color, dashed, getTrials(freq) }
+   * `diffSeriesList`: optional array of { label, color, getDiff(freq) -> { diffMean, diffMedian, leftMean, rightMean, leftMedian, rightMedian } | null }
    */
   function renderUnifiedChart(container, seriesList, frequencies, options) {
     const opts = Object.assign({
@@ -228,15 +229,19 @@
       showMeans: true,
       showPoints: true,
       showBands: false,
+      showLrDiff: false,
+      diffSeriesList: [],
       yMin: -85,
       yMax: 0,
       onHover: null,
+      onHoverDiff: null,
       onLeave: null
     }, options);
 
+    const hasDiff = Boolean(opts.showLrDiff && opts.diffSeriesList && opts.diffSeriesList.length > 0);
     const width = 1160;
     const height = 470;
-    const padding = { top: 26, right: 32, bottom: 54, left: 70 };
+    const padding = { top: 26, right: hasDiff ? 72 : 32, bottom: 54, left: 70 };
 
     container.innerHTML = "";
     const svg = el("svg", {
@@ -248,7 +253,7 @@
     const scales = createScales(frequencies, width, height, padding, opts.invertY, opts.yMin, opts.yMax);
     drawAxes(svg, frequencies, scales, width, height, padding, opts.invertY, opts.yMin, opts.yMax);
 
-    if (!seriesList.length) {
+    if (!seriesList.length && !hasDiff) {
       const msg = el("text", {
         x: padding.left + scales.plotW / 2,
         y: padding.top + scales.plotH / 2,
@@ -463,6 +468,163 @@
         });
       });
     });
+
+    // 6) Optional Right - Left Difference Overlay (with secondary right Y-axis centered at 0 dB)
+    if (hasDiff) {
+      const diffLayer = el("g", { class: "diff-layer" }, svg);
+      const diffHitLayer = el("g", { class: "diff-hit-layer" }, svg);
+
+      // Compute symmetric Y range for R - L differences (at least ±20 dB)
+      let maxAbsDiff = 20;
+      const computedDiffSeries = opts.diffSeriesList.map((ds) => {
+        const pts = [];
+        frequencies.forEach((freq) => {
+          const d = ds.getDiff(freq);
+          if (d) {
+            maxAbsDiff = Math.max(maxAbsDiff, Math.abs(d.diffMean), Math.abs(d.diffMedian));
+            pts.push({ freq, data: d, x: xScale(freq) });
+          }
+        });
+        return { series: ds, pts };
+      });
+
+      const diffLimit = Math.ceil(maxAbsDiff / 5) * 5;
+      const yDiffScale = (val) => {
+        const clamped = Math.max(-diffLimit, Math.min(diffLimit, val));
+        const t = (clamped + diffLimit) / (2 * diffLimit);
+        return padding.top + (1 - t) * scales.plotH;
+      };
+
+      const rightAxisX = padding.left + scales.plotW;
+      const zeroY = yDiffScale(0);
+
+      // Zero reference line for R - L = 0 dB
+      el("line", {
+        x1: padding.left,
+        x2: rightAxisX,
+        y1: zeroY,
+        y2: zeroY,
+        stroke: "#f59e0b",
+        "stroke-width": 1.2,
+        "stroke-dasharray": "5 4",
+        "stroke-opacity": 0.65
+      }, diffLayer);
+
+      // Secondary right Y-axis line & ticks
+      el("line", {
+        x1: rightAxisX,
+        x2: rightAxisX,
+        y1: padding.top,
+        y2: padding.top + scales.plotH,
+        stroke: "#f59e0b",
+        "stroke-width": 1.2,
+        "stroke-opacity": 0.75
+      }, diffLayer);
+
+      const tickStep = diffLimit <= 25 ? 5 : 10;
+      for (let v = -diffLimit; v <= diffLimit; v += tickStep) {
+        const y = yDiffScale(v);
+        el("line", {
+          x1: rightAxisX,
+          x2: rightAxisX + 5,
+          y1: y,
+          y2: y,
+          stroke: "#f59e0b",
+          "stroke-width": 1
+        }, diffLayer);
+        const lbl = el("text", {
+          x: rightAxisX + 9,
+          y: y + 4,
+          "text-anchor": "start",
+          fill: "#fcd34d",
+          "font-size": 10.5
+        }, diffLayer);
+        lbl.textContent = (v > 0 ? "+" : "") + v + " dB";
+      }
+
+      const rightTitle = el("text", {
+        x: width - 14,
+        y: padding.top + scales.plotH / 2,
+        "text-anchor": "middle",
+        fill: "#fcd34d",
+        "font-size": 11.5,
+        transform: `rotate(90 ${width - 14} ${padding.top + scales.plotH / 2})`
+      }, diffLayer);
+      rightTitle.textContent = "Δ (R − L) Difference in dB";
+
+      const nDiff = computedDiffSeries.length;
+      const barW = nDiff > 1 ? Math.max(4, Math.min(10, 22 / nDiff)) : 10;
+
+      computedDiffSeries.forEach(({ series, pts }, dIdx) => {
+        if (!pts.length) return;
+        const offsetX = nDiff > 1 ? (dIdx - (nDiff - 1) / 2) * (barW + 3) : 0;
+
+        // Translucent stem bars from 0 dB to diffMean
+        pts.forEach((p) => {
+          const yVal = yDiffScale(p.data.diffMean);
+          const top = Math.min(zeroY, yVal);
+          const h = Math.max(1.5, Math.abs(yVal - zeroY));
+          el("rect", {
+            x: p.x + offsetX - barW / 2,
+            y: top,
+            width: barW,
+            height: h,
+            fill: series.color,
+            "fill-opacity": 0.28,
+            stroke: series.color,
+            "stroke-width": 1,
+            "stroke-opacity": 0.7,
+            rx: 2
+          }, diffLayer);
+        });
+
+        // Connected dotted line for Δ (R - L) Mean
+        if (pts.length >= 2) {
+          const pathD = pts
+            .map((p, i) => `${i === 0 ? "M" : "L"} ${(p.x + offsetX).toFixed(1)} ${yDiffScale(p.data.diffMean).toFixed(1)}`)
+            .join(" ");
+          el("path", {
+            d: pathD,
+            fill: "none",
+            stroke: series.color,
+            "stroke-width": 2.2,
+            "stroke-dasharray": "3 3",
+            "stroke-linejoin": "round"
+          }, diffLayer);
+        }
+
+        // Square markers + hover targets for R - L Diff
+        pts.forEach((p) => {
+          const cx = p.x + offsetX;
+          const cy = yDiffScale(p.data.diffMean);
+          el("rect", {
+            x: cx - 4.2,
+            y: cy - 4.2,
+            width: 8.4,
+            height: 8.4,
+            fill: "#fbbf24",
+            stroke: series.color,
+            "stroke-width": 1.8,
+            rx: 1.5
+          }, diffLayer);
+
+          const hit = el("circle", {
+            cx,
+            cy,
+            r: 10,
+            fill: "transparent",
+            style: "cursor: pointer;"
+          }, diffHitLayer);
+
+          hit.addEventListener("mousemove", (ev) => {
+            if (opts.onHoverDiff) opts.onHoverDiff(ev, series.label, series.color, p.freq, p.data);
+          });
+          hit.addEventListener("mouseleave", () => {
+            if (opts.onLeave) opts.onLeave();
+          });
+        });
+      });
+    }
 
     return svg;
   }

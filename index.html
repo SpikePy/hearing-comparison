@@ -421,22 +421,6 @@
             </select>
           </div>
           <label class="toggle-label">
-            <input type="checkbox" id="toggle-show-boxplots" checked />
-            <span>Boxplots</span>
-          </label>
-          <label class="toggle-label">
-            <input type="checkbox" id="toggle-show-means" checked />
-            <span>Mean Curves</span>
-          </label>
-          <label class="toggle-label">
-            <input type="checkbox" id="toggle-show-points" checked />
-            <span>Individual Trials</span>
-          </label>
-          <label class="toggle-label">
-            <input type="checkbox" id="toggle-comparison-bands" />
-            <span>Q1–Q3 Band</span>
-          </label>
-          <label class="toggle-label">
             <input type="checkbox" id="toggle-audiogram-axis" />
             <span>Audiogram Axis</span>
           </label>
@@ -468,6 +452,26 @@
               </p>
             </div>
             <div class="chart-card-controls">
+              <label class="chart-switch">
+                <input type="checkbox" id="toggle-show-boxplots" checked />
+                <span>Boxplots</span>
+              </label>
+              <label class="chart-switch">
+                <input type="checkbox" id="toggle-show-means" checked />
+                <span>Mean Curves</span>
+              </label>
+              <label class="chart-switch">
+                <input type="checkbox" id="toggle-show-points" checked />
+                <span>Trials</span>
+              </label>
+              <label class="chart-switch">
+                <input type="checkbox" id="toggle-comparison-bands" />
+                <span>Q1–Q3 Band</span>
+              </label>
+              <label class="chart-switch chart-switch-accent hidden" id="wrap-toggle-lr-diff">
+                <input type="checkbox" id="toggle-show-lr-diff" />
+                <span>Δ R−L Diff</span>
+              </label>
               <button type="button" class="btn btn-ghost btn-xs" id="btn-select-all-persons">
                 All
               </button>
