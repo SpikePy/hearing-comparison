@@ -306,6 +306,7 @@
     freqChips: document.getElementById("freq-chips"),
     freqBandContainer: document.getElementById("freq-band-container"),
     btnDistributeFreqs: document.getElementById("btn-distribute-freqs"),
+    btnResetParams: document.getElementById("btn-reset-params"),
     prefsSavedIndicator: document.getElementById("prefs-saved-indicator"),
     selectPreset: document.getElementById("select-preset"),
     btnSavePreset: document.getElementById("btn-save-preset"),
@@ -577,6 +578,7 @@
 
   let activeDragIdx = -1;
   let activeRangeDrag = null; // "min" | "max" | null
+  let suppressNextBandClick = false;
 
   function renderInteractiveFrequencyBand() {
     const container = els.freqBandContainer;
@@ -600,6 +602,12 @@
       const t = Math.max(0, Math.min(1, (x - pad.left) / plotW));
       return roundFrequency(Math.pow(10, fullLogMin + t * fullLogSpan));
     };
+    const clientXToSvgX = (clientX) => {
+      const liveSvg = container.querySelector("svg");
+      const rect = (liveSvg || container).getBoundingClientRect();
+      if (!rect.width) return pad.left;
+      return ((clientX - rect.left) / rect.width) * width;
+    };
     const freqToY = (f) => {
       const v = hearingContourValue(f);
       return pad.top + (1 - v) * plotH;
@@ -614,7 +622,8 @@
     const svg = svgEl("svg", {
       viewBox: `0 0 ${width} ${height}`,
       role: "group",
-      "aria-label": "Interaktives Frequenzband zur grafischen Einstellung von Bereich, Frequenzen und Messpunkten"
+      "aria-label": "Interaktives Frequenzband zur grafischen Einstellung von Bereich, Frequenzen und Messpunkten",
+      style: "touch-action: none;"
     }, container);
 
     // Gradient & clip path for active band
@@ -679,7 +688,6 @@
     const lineD = curvePts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
     const areaD = `${lineD} L ${(pad.left + plotW).toFixed(1)} ${(pad.top + plotH).toFixed(1)} L ${pad.left.toFixed(1)} ${(pad.top + plotH).toFixed(1)} Z`;
 
-    // Dimmed full curve
     svgEl("path", {
       d: lineD,
       fill: "none",
@@ -689,7 +697,6 @@
       "pointer-events": "none"
     }, svg);
 
-    // Highlighted active band curve + fill (clipped to [minF, maxF])
     const activeGroup = svgEl("g", { "clip-path": "url(#activeBandClip)" }, svg);
     svgEl("path", { d: areaD, fill: "url(#freqBandFill)", "pointer-events": "none" }, activeGroup);
     svgEl("path", {
@@ -735,9 +742,12 @@
     }, svg);
 
     activeHit.addEventListener("click", (ev) => {
+      if (suppressNextBandClick) {
+        suppressNextBandClick = false;
+        return;
+      }
       if (state.frequencies.length >= 20) return;
-      const rect = svg.getBoundingClientRect();
-      const svgX = ((ev.clientX - rect.left) / rect.width) * width;
+      const svgX = clientXToSvgX(ev.clientX);
       const newFreq = Math.max(minF, Math.min(maxF, xToFreq(svgX)));
       if (state.frequencies.includes(newFreq)) return;
       state.frequencies = [...state.frequencies, newFreq].sort((a, b) => a - b);
@@ -767,7 +777,6 @@
         "pointer-events": "none"
       }, handleLayer);
 
-      // Visual measurement dots along the drop-line representing `trialsPerFreq`
       const maxDotSpace = Math.max(12, pad.top + plotH - cy - 16);
       const dotSpacing = Math.min(7, maxDotSpace / Math.max(1, trialsCount));
       for (let t = 0; t < trialsCount; t++) {
@@ -799,7 +808,7 @@
       const circle = svgEl("circle", {
         cx,
         cy,
-        r: isDragging ? 8.5 : 6.8,
+        r: isDragging ? 8.5 : 7,
         fill: isDragging ? "#ffffff" : "#4f8cff",
         stroke: isDragging ? "#4f8cff" : "#eef1f7",
         "stroke-width": isDragging ? 3 : 2,
@@ -813,11 +822,14 @@
         ev.preventDefault();
         ev.stopPropagation();
         activeDragIdx = idx;
+        let moved = false;
 
         const onMove = (moveEv) => {
-          const rect = svg.getBoundingClientRect();
-          const svgX = ((moveEv.clientX - rect.left) / rect.width) * width;
-          const nextFreq = Math.max(minF, Math.min(maxF, xToFreq(svgX)));
+          moved = true;
+          const svgX = clientXToSvgX(moveEv.clientX);
+          const curMin = state.config.minFreq;
+          const curMax = state.config.maxFreq;
+          const nextFreq = Math.max(curMin, Math.min(curMax, xToFreq(svgX)));
           if (state.frequencies[activeDragIdx] !== nextFreq) {
             state.frequencies[activeDragIdx] = nextFreq;
             renderInteractiveFrequencyBand();
@@ -829,10 +841,16 @@
           window.removeEventListener("pointermove", onMove);
           window.removeEventListener("pointerup", onUp);
           window.removeEventListener("pointercancel", onUp);
+          if (moved) {
+            suppressNextBandClick = true;
+            setTimeout(() => {
+              suppressNextBandClick = false;
+            }, 50);
+          }
           activeDragIdx = -1;
           state.frequencies = Array.from(new Set(state.frequencies)).sort((a, b) => a - b);
           if (state.frequencies.length < 2) {
-            state.frequencies = generateFrequencies(minF, maxF, 2);
+            state.frequencies = generateFrequencies(state.config.minFreq, state.config.maxFreq, 2);
           }
           state.config.freqCount = state.frequencies.length;
           saveState();
@@ -867,7 +885,6 @@
       const isDragging = activeRangeDrag === side;
       const color = "#f59e0b";
 
-      // Vertical boundary line
       svgEl("line", {
         x1: x,
         x2: x,
@@ -878,7 +895,6 @@
         "pointer-events": "none"
       }, rangeLayer);
 
-      // Top label pill showing exact cutoff Hz
       const pillW = Math.max(46, label.length * 6.8 + 10);
       const pillX = Math.max(4, Math.min(width - pillW - 4, x - pillW / 2));
       const handleGroup = svgEl("g", {
@@ -907,16 +923,14 @@
       }, handleGroup);
       txt.textContent = label;
 
-      // Invisible wider grab bar along the vertical line for effortless dragging
       svgEl("rect", {
-        x: x - 9,
+        x: x - 11,
         y: pad.top - 4,
-        width: 18,
+        width: 22,
         height: plotH + 8,
         fill: "transparent"
       }, handleGroup);
 
-      // Small grip knob in the middle of the vertical bar
       svgEl("rect", {
         x: x - 4,
         y: pad.top + plotH / 2 - 11,
@@ -938,32 +952,36 @@
         ev.preventDefault();
         ev.stopPropagation();
         activeRangeDrag = side;
+        const targetCount = state.config.freqCount;
+        let moved = false;
 
         const onMove = (moveEv) => {
-          const rect = svg.getBoundingClientRect();
-          const svgX = ((moveEv.clientX - rect.left) / rect.width) * width;
+          moved = true;
+          const svgX = clientXToSvgX(moveEv.clientX);
           const rawF = xToFreq(svgX);
 
           if (side === "min") {
-            const clamped = Math.max(FULL_MIN_HZ, Math.min(state.config.maxFreq - 100, rawF));
+            const maxAllowedMin = Math.max(FULL_MIN_HZ, Math.min(state.config.maxFreq - 100, Math.floor(state.config.maxFreq / 1.5)));
+            const clamped = Math.max(FULL_MIN_HZ, Math.min(maxAllowedMin, rawF));
             if (clamped !== state.config.minFreq) {
               state.config.minFreq = clamped;
               state.frequencies = generateFrequencies(
                 state.config.minFreq,
                 state.config.maxFreq,
-                state.config.freqCount
+                targetCount
               );
               renderInteractiveFrequencyBand();
               renderFreqChipsAndDuration();
             }
           } else {
-            const clamped = Math.max(state.config.minFreq + 100, Math.min(FULL_MAX_HZ, rawF));
+            const minAllowedMax = Math.min(FULL_MAX_HZ, Math.max(state.config.minFreq + 100, Math.ceil(state.config.minFreq * 1.5)));
+            const clamped = Math.max(minAllowedMax, Math.min(FULL_MAX_HZ, rawF));
             if (clamped !== state.config.maxFreq) {
               state.config.maxFreq = clamped;
               state.frequencies = generateFrequencies(
                 state.config.minFreq,
                 state.config.maxFreq,
-                state.config.freqCount
+                targetCount
               );
               renderInteractiveFrequencyBand();
               renderFreqChipsAndDuration();
@@ -975,6 +993,12 @@
           window.removeEventListener("pointermove", onMove);
           window.removeEventListener("pointerup", onUp);
           window.removeEventListener("pointercancel", onUp);
+          if (moved) {
+            suppressNextBandClick = true;
+            setTimeout(() => {
+              suppressNextBandClick = false;
+            }, 50);
+          }
           activeRangeDrag = null;
           state.config.freqCount = state.frequencies.length;
           saveState();
@@ -1065,6 +1089,30 @@
   els.btnDistributeFreqs.addEventListener("click", () => {
     syncConfigFromInputs(true);
     flashSavedIndicator("✓ Gleichmäßig verteilt");
+  });
+
+  els.btnResetParams.addEventListener("click", () => {
+    const defaults = {
+      freqCount: 8,
+      trialsPerFreq: 5,
+      minFreq: 100,
+      maxFreq: 16000,
+      rampSpeed: 6,
+      earMode: "both",
+      orderMode: "shuffled",
+      previewTone: true
+    };
+    state.config = { ...state.config, ...defaults };
+    state.frequencies = generateFrequencies(defaults.minFreq, defaults.maxFreq, defaults.freqCount);
+    state.config.freqCount = state.frequencies.length;
+    if (els.selectPreset) {
+      els.selectPreset.value = "";
+      els.btnDeletePreset.classList.add("hidden");
+    }
+    saveState();
+    saveStoredPrefs(state.config, viewPrefs, state.frequencies);
+    renderSetup();
+    flashSavedIndicator("✓ Standardwerte geladen");
   });
 
   els.btnSavePreset.addEventListener("click", () => {
