@@ -2175,18 +2175,32 @@
     });
   }
 
+  function hexToRgba(hex, alpha) {
+    const clean = String(hex || "#4f8cff").replace("#", "");
+    const full = clean.length === 3
+      ? clean.split("").map((c) => c + c).join("")
+      : clean.padEnd(6, "0");
+    const r = parseInt(full.slice(0, 2), 16) || 79;
+    const g = parseInt(full.slice(2, 4), 16) || 140;
+    const b = parseInt(full.slice(4, 6), 16) || 255;
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
   function renderDataTable(personsList, visibleChannels) {
     const rows = [];
+    const sortedFreqs = [...state.frequencies].sort((a, b) => a - b);
+
     personsList.forEach((person) => {
-      visibleChannels.forEach((ch) => {
-        state.frequencies.forEach((freq) => {
+      let personRowIdx = 0;
+      sortedFreqs.forEach((freq) => {
+        visibleChannels.forEach((ch) => {
           const trials = getTrials(person, freq, ch);
           const vals = trials.map((t) => (typeof t === "number" ? t : t.db));
           const stats = computeStats(vals);
           if (stats) {
-            rows.push({ person, channel: ch, freq, stats, skipped: false });
+            rows.push({ person, channel: ch, freq, stats, skipped: false, rowIdx: personRowIdx++ });
           } else if (isFreqSkipped(person, freq, ch)) {
-            rows.push({ person, channel: ch, freq, stats: null, skipped: true });
+            rows.push({ person, channel: ch, freq, stats: null, skipped: true, rowIdx: personRowIdx++ });
           }
         });
       });
@@ -2214,11 +2228,13 @@
         </thead>
         <tbody>
           ${rows
-            .map(({ person, channel, freq, stats }) =>
-              stats
+            .map(({ person, channel, freq, stats, rowIdx }) => {
+              const bg = hexToRgba(person.color, rowIdx % 2 === 0 ? 0.06 : 0.14);
+              const firstCellStyle = `border-left: 3px solid ${person.color};`;
+              return stats
                 ? `
-            <tr>
-              <td>
+            <tr style="background:${bg};">
+              <td style="${firstCellStyle}">
                 <span class="color-dot" style="background:${person.color};margin-right:6px;vertical-align:middle;"></span>
                 ${escapeHtml(person.name)}
               </td>
@@ -2232,16 +2248,16 @@
               <td>± ${stats.std.toFixed(1)} dB</td>
             </tr>`
                 : `
-            <tr>
-              <td>
+            <tr style="background:${bg};">
+              <td style="${firstCellStyle}">
                 <span class="color-dot" style="background:${person.color};margin-right:6px;vertical-align:middle;"></span>
                 ${escapeHtml(person.name)}
               </td>
               <td>${EAR_SHORT[channel]}</td>
               <td>${formatFreq(freq)}</td>
               <td colspan="6" class="muted">Skipped</td>
-            </tr>`
-            )
+            </tr>`;
+            })
             .join("")}
         </tbody>
       </table>
