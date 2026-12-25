@@ -293,7 +293,7 @@
     personList: document.getElementById("person-list"),
     rampSpeed: document.getElementById("input-ramp-speed"),
     rampSpeedReadout: document.getElementById("ramp-speed-readout"),
-    earMode: document.getElementById("input-ear-mode"),
+    earModeRadios: Array.from(document.querySelectorAll('input[name="ear-mode"]')),
     orderMode: document.getElementById("input-order-mode"),
     previewTone: document.getElementById("input-preview-tone"),
     previewFreqTotal: document.getElementById("preview-freq-total"),
@@ -481,11 +481,23 @@
     renderSetup();
   }
 
+  function getSelectedEarMode() {
+    const checked = els.earModeRadios.find((r) => r.checked);
+    return checked && checked.value === "separate" ? "separate" : "both";
+  }
+
+  function setSelectedEarMode(mode) {
+    const target = mode === "separate" ? "separate" : "both";
+    els.earModeRadios.forEach((r) => {
+      r.checked = r.value === target;
+    });
+  }
+
   function syncConfigFromInputs(redistributeFrequencies) {
     const personCount = Math.max(1, Math.min(10, parseInt(els.personCount.value, 10) || 1));
     const rampSpeed = Math.max(1, Math.min(20, Number(els.rampSpeed.value) || 6));
     updateRampSpeedReadout(rampSpeed);
-    const earMode = els.earMode.value === "separate" ? "separate" : "both";
+    const earMode = getSelectedEarMode();
     const orderMode = els.orderMode.value === "ascending" ? "ascending" : "shuffled";
     const previewTone = Boolean(els.previewTone.checked);
 
@@ -566,7 +578,7 @@
     els.personCount.value = state.config.personCount;
     els.rampSpeed.value = String(state.config.rampSpeed);
     updateRampSpeedReadout(state.config.rampSpeed);
-    els.earMode.value = state.config.earMode || "both";
+    setSelectedEarMode(state.config.earMode || "both");
     els.orderMode.value = state.config.orderMode;
     els.previewTone.checked = state.config.previewTone !== false;
     renderPresetSelector();
@@ -1189,7 +1201,7 @@
   [
     els.personCount,
     els.rampSpeed,
-    els.earMode,
+    ...els.earModeRadios,
     els.orderMode,
     els.previewTone
   ].forEach((input) => {
@@ -1431,7 +1443,7 @@
   // ==================== DEMO DATA ====================
   function loadDemoData() {
     stopRunner();
-    const earMode = els.earMode ? (els.earMode.value === "separate" ? "separate" : "both") : state.config.earMode;
+    const earMode = els.earModeRadios.length ? getSelectedEarMode() : state.config.earMode;
     const config = {
       personCount: 3,
       freqCount: 8,

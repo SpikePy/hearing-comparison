@@ -239,11 +239,17 @@
             </div>
 
             <div class="form-group">
-              <label for="input-ear-mode">Ohrmodus</label>
-              <select id="input-ear-mode">
-                <option value="both" selected>Beide Ohren gleichzeitig (Stereo)</option>
-                <option value="separate">Je Ohr getrennt (Links &amp; Rechts)</option>
-              </select>
+              <label>Ohrmodus</label>
+              <div class="radio-group" role="radiogroup" aria-label="Ohrmodus wählen">
+                <label class="radio-option">
+                  <input type="radio" name="ear-mode" value="both" checked />
+                  <span>Beide Ohren (Stereo)</span>
+                </label>
+                <label class="radio-option">
+                  <input type="radio" name="ear-mode" value="separate" />
+                  <span>Je Ohr getrennt (L &amp; R)</span>
+                </label>
+              </div>
             </div>
 
             <div class="form-group">
