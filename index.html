@@ -92,31 +92,44 @@
             </button>
           </div>
 
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="input-freq-count">Anzahl Frequenzen</label>
-              <input type="number" id="input-freq-count" min="2" max="20" value="8" />
-              <span class="field-hint">Logarithmisch verteilt im Hörbereich</span>
+          <div class="freq-diagram-card">
+            <div class="freq-diagram-toolbar">
+              <div class="diagram-control-group">
+                <span class="diagram-control-label">Frequenzen</span>
+                <div class="stepper">
+                  <button type="button" class="stepper-btn" id="btn-freq-dec" aria-label="Weniger Frequenzen">−</button>
+                  <span class="stepper-val" id="preview-freq-total">8</span>
+                  <button type="button" class="stepper-btn" id="btn-freq-inc" aria-label="Mehr Frequenzen">+</button>
+                </div>
+                <button type="button" class="btn btn-ghost btn-xs" id="btn-distribute-freqs" title="Messpunkte gleichmäßig über den gewählten Bereich verteilen">
+                  Gleichmäßig
+                </button>
+              </div>
+
+              <div class="diagram-control-group">
+                <span class="diagram-control-label">Messungen / Freq.</span>
+                <div class="stepper">
+                  <button type="button" class="stepper-btn" id="btn-trials-dec" aria-label="Weniger Messungen pro Frequenz">−</button>
+                  <span class="stepper-val" id="preview-trials-count">5×</span>
+                  <button type="button" class="stepper-btn" id="btn-trials-inc" aria-label="Mehr Messungen pro Frequenz">+</button>
+                </div>
+                <div class="trials-dot-picker" id="trials-dot-picker" role="group" aria-label="Messungen pro Frequenz wählen"></div>
+              </div>
             </div>
 
-            <div class="form-group">
-              <label for="input-trials-per-freq">Messungen pro Frequenz</label>
-              <input type="number" id="input-trials-per-freq" min="1" max="15" value="5" />
-              <span class="field-hint">Standard: 5 Messungen für Boxplot &amp; Mittelwert</span>
-            </div>
+            <div id="freq-band-container" class="freq-band-container"></div>
 
-            <div class="form-group">
-              <label for="input-min-freq">Untere Frequenz (Hz)</label>
-              <input type="number" id="input-min-freq" min="20" max="2000" step="10" value="100" />
-              <span class="field-hint">Menschliches Gehör: ab ~20 Hz</span>
-            </div>
+            <p class="freq-band-hint">
+              Ziehe die <strong>orangenen Grenzen</strong> für den Frequenzbereich · Ziehe <strong>blaue Punkte</strong> zum Verschieben · Klick ins Band fügt hinzu · Doppelklick entfernt.
+            </p>
 
-            <div class="form-group">
-              <label for="input-max-freq">Obere Frequenz (Hz)</label>
-              <input type="number" id="input-max-freq" min="1000" max="20000" step="500" value="16000" />
-              <span class="field-hint">Menschliches Gehör: bis ~20.000 Hz</span>
+            <div class="freq-preview-footer">
+              <div id="freq-chips" class="freq-chips"></div>
+              <span id="preview-duration-est" class="muted"></span>
             </div>
+          </div>
 
+          <div class="form-grid form-grid-compact">
             <div class="form-group">
               <label for="input-ramp-speed">Lautstärke-Anstieg</label>
               <select id="input-ramp-speed">
@@ -132,41 +145,21 @@
                 <option value="both" selected>Beide Ohren gleichzeitig (Stereo)</option>
                 <option value="separate">Je Ohr getrennt (Links &amp; Rechts)</option>
               </select>
-              <span class="field-hint">Getrennt misst linkes und rechtes Ohr separat</span>
             </div>
 
             <div class="form-group">
-              <label for="input-order-mode">Reihenfolge der Messungen</label>
+              <label for="input-order-mode">Reihenfolge</label>
               <select id="input-order-mode">
                 <option value="shuffled" selected>Zufällig gemischt (empfohlen)</option>
                 <option value="ascending">Aufsteigend nach Frequenz</option>
               </select>
             </div>
 
-            <div class="form-group form-group-full">
+            <div class="form-group form-group-center">
               <label class="toggle-label">
                 <input type="checkbox" id="input-preview-tone" checked />
-                <span>Vor jeder Messung Ton kurz laut vorspielen (Orientierungston)</span>
+                <span>Orientierungston vor jeder Messung</span>
               </label>
-            </div>
-          </div>
-
-          <div class="freq-preview-box">
-            <div class="freq-preview-header">
-              <span>Interaktives Frequenzband (<span id="preview-freq-total">8</span> Messpunkte)</span>
-              <div class="freq-band-actions">
-                <button type="button" class="btn btn-ghost btn-xs" id="btn-distribute-freqs" title="Messpunkte gleichmäßig über den Bereich verteilen">
-                  Gleichmäßig verteilen
-                </button>
-              </div>
-            </div>
-            <p class="freq-band-hint">
-              Ziehe Punkte mit der Maus, um Frequenzen anzupassen · Klick ins Band fügt einen Punkt hinzu · Doppelklick auf einen Punkt entfernt ihn.
-            </p>
-            <div id="freq-band-container" class="freq-band-container"></div>
-            <div class="freq-preview-footer">
-              <div id="freq-chips" class="freq-chips"></div>
-              <span id="preview-duration-est" class="muted"></span>
             </div>
           </div>
         </div>

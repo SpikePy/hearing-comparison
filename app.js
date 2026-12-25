@@ -291,15 +291,17 @@
     // Setup
     personCount: document.getElementById("input-person-count"),
     personList: document.getElementById("person-list"),
-    freqCount: document.getElementById("input-freq-count"),
-    trialsPerFreq: document.getElementById("input-trials-per-freq"),
-    minFreq: document.getElementById("input-min-freq"),
-    maxFreq: document.getElementById("input-max-freq"),
     rampSpeed: document.getElementById("input-ramp-speed"),
     earMode: document.getElementById("input-ear-mode"),
     orderMode: document.getElementById("input-order-mode"),
     previewTone: document.getElementById("input-preview-tone"),
     previewFreqTotal: document.getElementById("preview-freq-total"),
+    previewTrialsCount: document.getElementById("preview-trials-count"),
+    btnFreqDec: document.getElementById("btn-freq-dec"),
+    btnFreqInc: document.getElementById("btn-freq-inc"),
+    btnTrialsDec: document.getElementById("btn-trials-dec"),
+    btnTrialsInc: document.getElementById("btn-trials-inc"),
+    trialsDotPicker: document.getElementById("trials-dot-picker"),
     previewDurationEst: document.getElementById("preview-duration-est"),
     freqChips: document.getElementById("freq-chips"),
     freqBandContainer: document.getElementById("freq-band-container"),
@@ -464,37 +466,27 @@
 
   function syncConfigFromInputs(redistributeFrequencies) {
     const personCount = Math.max(1, Math.min(10, parseInt(els.personCount.value, 10) || 1));
-    const freqCount = Math.max(2, Math.min(20, parseInt(els.freqCount.value, 10) || 8));
-    const trialsPerFreq = Math.max(1, Math.min(15, parseInt(els.trialsPerFreq.value, 10) || 5));
-    const minFreq = Math.max(20, Math.min(2000, parseInt(els.minFreq.value, 10) || 100));
-    const maxFreq = Math.max(minFreq + 100, Math.min(20000, parseInt(els.maxFreq.value, 10) || 16000));
     const rampSpeed = Number(els.rampSpeed.value) || 6;
     const earMode = els.earMode.value === "separate" ? "separate" : "both";
     const orderMode = els.orderMode.value === "ascending" ? "ascending" : "shuffled";
     const previewTone = Boolean(els.previewTone.checked);
 
-    const rangeOrCountChanged =
-      redistributeFrequencies === true ||
-      freqCount !== state.config.freqCount ||
-      minFreq !== state.config.minFreq ||
-      maxFreq !== state.config.maxFreq;
-
     state.config = {
+      ...state.config,
       personCount,
-      freqCount,
-      trialsPerFreq,
-      minFreq,
-      maxFreq,
       rampSpeed,
       earMode,
       orderMode,
       previewTone
     };
 
-    if (rangeOrCountChanged) {
-      state.frequencies = generateFrequencies(minFreq, maxFreq, freqCount);
+    if (redistributeFrequencies === true) {
+      state.frequencies = generateFrequencies(
+        state.config.minFreq,
+        state.config.maxFreq,
+        state.config.freqCount
+      );
       state.config.freqCount = state.frequencies.length;
-      els.freqCount.value = state.config.freqCount;
     }
 
     while (state.persons.length < personCount) {
@@ -512,12 +504,42 @@
     renderSetupListsAndPreview();
   }
 
+  function setFreqCountGraphical(newCount) {
+    const clamped = Math.max(2, Math.min(20, newCount));
+    state.config.freqCount = clamped;
+    state.frequencies = generateFrequencies(state.config.minFreq, state.config.maxFreq, clamped);
+    state.config.freqCount = state.frequencies.length;
+    saveState();
+    saveStoredPrefs(state.config, viewPrefs, state.frequencies);
+    renderSetupListsAndPreview();
+  }
+
+  function setTrialsPerFreqGraphical(newTrials) {
+    const clamped = Math.max(1, Math.min(15, newTrials));
+    state.config.trialsPerFreq = clamped;
+    saveState();
+    saveStoredPrefs(state.config, viewPrefs, state.frequencies);
+    renderSetupListsAndPreview();
+  }
+
+  function renderTrialsDotPicker() {
+    if (!els.trialsDotPicker) return;
+    els.previewTrialsCount.textContent = state.config.trialsPerFreq + "×";
+    els.trialsDotPicker.innerHTML = "";
+    const maxDots = Math.max(10, state.config.trialsPerFreq);
+    for (let i = 1; i <= maxDots; i++) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "trial-dot-btn" + (i <= state.config.trialsPerFreq ? " active" : "");
+      btn.title = `${i} Messung${i === 1 ? "" : "en"} pro Frequenz`;
+      btn.setAttribute("aria-label", `${i} Messungen pro Frequenz`);
+      btn.addEventListener("click", () => setTrialsPerFreqGraphical(i));
+      els.trialsDotPicker.appendChild(btn);
+    }
+  }
+
   function renderSetup() {
     els.personCount.value = state.config.personCount;
-    els.freqCount.value = state.config.freqCount;
-    els.trialsPerFreq.value = state.config.trialsPerFreq;
-    els.minFreq.value = state.config.minFreq;
-    els.maxFreq.value = state.config.maxFreq;
     els.rampSpeed.value = String(state.config.rampSpeed);
     els.earMode.value = state.config.earMode || "both";
     els.orderMode.value = state.config.orderMode;
@@ -528,7 +550,9 @@
 
   // ==================== INTERACTIVE FREQUENCY BAND EDITOR ====================
   const SVG_NS = "http://www.w3.org/2000/svg";
-  const BAND_TICKS = [20, 50, 100, 200, 500, 1000, 2000, 4000, 8000, 12000, 16000, 20000];
+  const FULL_MIN_HZ = 20;
+  const FULL_MAX_HZ = 20000;
+  const BAND_TICKS = [20, 50, 100, 200, 500, 1000, 2000, 4000, 8000, 16000, 20000];
 
   function svgEl(tag, attrs, parent) {
     const node = document.createElementNS(SVG_NS, tag);
@@ -543,62 +567,72 @@
 
   /**
    * Approximate human hearing sensitivity contour (0..1) for visual frequency curve placement.
-   * Peaks gently around 2–4 kHz and rolls off toward sub-bass and ultra-highs.
    */
   function hearingContourValue(freq) {
-    const logF = Math.log10(Math.max(20, Math.min(20000, freq)));
-    // Peak near log10(3000) ≈ 3.48
+    const logF = Math.log10(Math.max(FULL_MIN_HZ, Math.min(FULL_MAX_HZ, freq)));
     const dist = logF - 3.45;
     const bell = Math.exp(-(dist * dist) / 1.35);
-    return 0.16 + 0.74 * bell;
+    return 0.24 + 0.66 * bell;
   }
 
   let activeDragIdx = -1;
+  let activeRangeDrag = null; // "min" | "max" | null
 
   function renderInteractiveFrequencyBand() {
     const container = els.freqBandContainer;
     if (!container) return;
 
-    const width = 620;
-    const height = 136;
-    const pad = { left: 28, right: 28, top: 30, bottom: 28 };
+    const width = 640;
+    const height = 186;
+    const pad = { left: 26, right: 26, top: 34, bottom: 30 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
 
-    const minF = Math.max(20, state.config.minFreq);
-    const maxF = Math.max(minF + 100, state.config.maxFreq);
-    const logMin = Math.log10(minF);
-    const logMax = Math.log10(maxF);
-    const logSpan = logMax - logMin || 1;
+    const fullLogMin = Math.log10(FULL_MIN_HZ);
+    const fullLogMax = Math.log10(FULL_MAX_HZ);
+    const fullLogSpan = fullLogMax - fullLogMin;
 
     const freqToX = (f) => {
-      const clamped = Math.max(minF, Math.min(maxF, f));
-      return pad.left + ((Math.log10(clamped) - logMin) / logSpan) * plotW;
+      const clamped = Math.max(FULL_MIN_HZ, Math.min(FULL_MAX_HZ, f));
+      return pad.left + ((Math.log10(clamped) - fullLogMin) / fullLogSpan) * plotW;
     };
     const xToFreq = (x) => {
       const t = Math.max(0, Math.min(1, (x - pad.left) / plotW));
-      return roundFrequency(Math.pow(10, logMin + t * logSpan));
+      return roundFrequency(Math.pow(10, fullLogMin + t * fullLogSpan));
     };
     const freqToY = (f) => {
       const v = hearingContourValue(f);
       return pad.top + (1 - v) * plotH;
     };
 
+    const minF = Math.max(FULL_MIN_HZ, Math.min(FULL_MAX_HZ - 100, state.config.minFreq));
+    const maxF = Math.max(minF + 100, Math.min(FULL_MAX_HZ, state.config.maxFreq));
+    const xMinBound = freqToX(minF);
+    const xMaxBound = freqToX(maxF);
+
     container.innerHTML = "";
     const svg = svgEl("svg", {
       viewBox: `0 0 ${width} ${height}`,
       role: "group",
-      "aria-label": "Interaktives Frequenzband zur Auswahl der Messfrequenzen"
+      "aria-label": "Interaktives Frequenzband zur grafischen Einstellung von Bereich, Frequenzen und Messpunkten"
     }, container);
 
-    // Gradient definition
+    // Gradient & clip path for active band
     const defs = svgEl("defs", null, svg);
     const grad = svgEl("linearGradient", { id: "freqBandFill", x1: "0", y1: "0", x2: "0", y2: "1" }, defs);
-    svgEl("stop", { offset: "0%", "stop-color": "#4f8cff", "stop-opacity": "0.35" }, grad);
-    svgEl("stop", { offset: "100%", "stop-color": "#4f8cff", "stop-opacity": "0.02" }, grad);
+    svgEl("stop", { offset: "0%", "stop-color": "#4f8cff", "stop-opacity": "0.36" }, grad);
+    svgEl("stop", { offset: "100%", "stop-color": "#4f8cff", "stop-opacity": "0.03" }, grad);
 
-    // Plot background
-    const bgRect = svgEl("rect", {
+    const clip = svgEl("clipPath", { id: "activeBandClip" }, defs);
+    svgEl("rect", {
+      x: xMinBound,
+      y: pad.top,
+      width: Math.max(1, xMaxBound - xMinBound),
+      height: plotH
+    }, clip);
+
+    // Plot background (full 20 Hz - 20 kHz human hearing range)
+    svgEl("rect", {
       x: pad.left,
       y: pad.top,
       width: plotW,
@@ -606,33 +640,28 @@
       fill: "#12151e",
       stroke: "#2a3042",
       "stroke-width": 1,
-      rx: 8,
-      style: "cursor: copy;"
+      rx: 8
     }, svg);
 
-    // Gridlines & tick labels
-    const ticks = Array.from(
-      new Set([minF, maxF, ...BAND_TICKS.filter((t) => t > minF && t < maxF)])
-    ).sort((a, b) => a - b);
-
+    // Gridlines & tick labels across full 20 Hz - 20 kHz
     let lastLabelX = -Infinity;
-    ticks.forEach((t) => {
+    BAND_TICKS.forEach((t) => {
       const x = freqToX(t);
       svgEl("line", {
         x1: x,
         x2: x,
         y1: pad.top,
         y2: pad.top + plotH,
-        stroke: "#212738",
+        stroke: "#202636",
         "stroke-width": 1
       }, svg);
 
-      if (x - lastLabelX >= 36 || t === maxF) {
+      if (x - lastLabelX >= 34 || t === FULL_MAX_HZ) {
         const lbl = svgEl("text", {
           x,
-          y: pad.top + plotH + 17,
+          y: pad.top + plotH + 18,
           "text-anchor": "middle",
-          fill: "#9aa4b8",
+          fill: t >= minF && t <= maxF ? "#cbd5e1" : "#5a647a",
           "font-size": 10
         }, svg);
         lbl.textContent = formatFreq(t);
@@ -640,43 +669,88 @@
       }
     });
 
-    // Hearing sensitivity curve backdrop
-    const samples = 60;
+    // Full hearing sensitivity contour (dimmed outside active range, bright inside)
+    const samples = 72;
     const curvePts = [];
     for (let i = 0; i <= samples; i++) {
-      const f = Math.pow(10, logMin + (i / samples) * logSpan);
+      const f = Math.pow(10, fullLogMin + (i / samples) * fullLogSpan);
       curvePts.push({ x: freqToX(f), y: freqToY(f) });
     }
     const lineD = curvePts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
     const areaD = `${lineD} L ${(pad.left + plotW).toFixed(1)} ${(pad.top + plotH).toFixed(1)} L ${pad.left.toFixed(1)} ${(pad.top + plotH).toFixed(1)} Z`;
 
-    svgEl("path", { d: areaD, fill: "url(#freqBandFill)", "pointer-events": "none" }, svg);
+    // Dimmed full curve
+    svgEl("path", {
+      d: lineD,
+      fill: "none",
+      stroke: "#3b4560",
+      "stroke-width": 1.5,
+      "stroke-dasharray": "3 3",
+      "pointer-events": "none"
+    }, svg);
+
+    // Highlighted active band curve + fill (clipped to [minF, maxF])
+    const activeGroup = svgEl("g", { "clip-path": "url(#activeBandClip)" }, svg);
+    svgEl("path", { d: areaD, fill: "url(#freqBandFill)", "pointer-events": "none" }, activeGroup);
     svgEl("path", {
       d: lineD,
       fill: "none",
       stroke: "#4f8cff",
-      "stroke-width": 2,
-      "stroke-opacity": 0.75,
+      "stroke-width": 2.2,
       "pointer-events": "none"
+    }, activeGroup);
+
+    // Dimmed curtains outside [minF, maxF]
+    if (xMinBound > pad.left) {
+      svgEl("rect", {
+        x: pad.left,
+        y: pad.top,
+        width: xMinBound - pad.left,
+        height: plotH,
+        fill: "#0b0d14",
+        "fill-opacity": 0.58,
+        "pointer-events": "none"
+      }, svg);
+    }
+    if (xMaxBound < pad.left + plotW) {
+      svgEl("rect", {
+        x: xMaxBound,
+        y: pad.top,
+        width: pad.left + plotW - xMaxBound,
+        height: plotH,
+        fill: "#0b0d14",
+        "fill-opacity": 0.58,
+        "pointer-events": "none"
+      }, svg);
+    }
+
+    // Clickable active band area to add a frequency point
+    const activeHit = svgEl("rect", {
+      x: xMinBound,
+      y: pad.top,
+      width: Math.max(1, xMaxBound - xMinBound),
+      height: plotH,
+      fill: "transparent",
+      style: "cursor: copy;"
     }, svg);
 
-    // Click on empty band to add a new measurement point
-    bgRect.addEventListener("click", (ev) => {
+    activeHit.addEventListener("click", (ev) => {
       if (state.frequencies.length >= 20) return;
       const rect = svg.getBoundingClientRect();
       const svgX = ((ev.clientX - rect.left) / rect.width) * width;
-      const newFreq = xToFreq(svgX);
+      const newFreq = Math.max(minF, Math.min(maxF, xToFreq(svgX)));
       if (state.frequencies.includes(newFreq)) return;
       state.frequencies = [...state.frequencies, newFreq].sort((a, b) => a - b);
       state.config.freqCount = state.frequencies.length;
-      els.freqCount.value = state.config.freqCount;
       saveState();
       saveStoredPrefs(state.config, viewPrefs, state.frequencies);
       renderSetupListsAndPreview();
     });
 
-    // Vertical drop-lines & draggable handles for each measurement frequency
+    // Vertical drop-lines, visual trials-per-freq dot stacks, & draggable frequency handles
     const handleLayer = svgEl("g", null, svg);
+    const trialsCount = state.config.trialsPerFreq;
+
     state.frequencies.forEach((freq, idx) => {
       const cx = freqToX(freq);
       const cy = freqToY(freq);
@@ -688,13 +762,27 @@
         y1: cy,
         y2: pad.top + plotH,
         stroke: isDragging ? "#93c5fd" : "#4f8cff",
-        "stroke-width": isDragging ? 2 : 1.2,
-        "stroke-dasharray": "2 2",
-        "stroke-opacity": isDragging ? 0.95 : 0.55,
+        "stroke-width": isDragging ? 2 : 1.1,
+        "stroke-opacity": isDragging ? 0.95 : 0.45,
         "pointer-events": "none"
       }, handleLayer);
 
-      // Value label above active dragged handle (or subtle compact label)
+      // Visual measurement dots along the drop-line representing `trialsPerFreq`
+      const maxDotSpace = Math.max(12, pad.top + plotH - cy - 16);
+      const dotSpacing = Math.min(7, maxDotSpace / Math.max(1, trialsCount));
+      for (let t = 0; t < trialsCount; t++) {
+        const dotY = pad.top + plotH - 6 - t * dotSpacing;
+        if (dotY <= cy + 10) break;
+        svgEl("circle", {
+          cx,
+          cy: dotY,
+          r: 2,
+          fill: isDragging ? "#93c5fd" : "#4f8cff",
+          "fill-opacity": 0.72,
+          "pointer-events": "none"
+        }, handleLayer);
+      }
+
       if (isDragging) {
         const badge = svgEl("text", {
           x: cx,
@@ -711,7 +799,7 @@
       const circle = svgEl("circle", {
         cx,
         cy,
-        r: isDragging ? 8.5 : 7,
+        r: isDragging ? 8.5 : 6.8,
         fill: isDragging ? "#ffffff" : "#4f8cff",
         stroke: isDragging ? "#4f8cff" : "#eef1f7",
         "stroke-width": isDragging ? 3 : 2,
@@ -719,9 +807,8 @@
       }, handleLayer);
 
       const title = svgEl("title", null, circle);
-      title.textContent = `${formatFreq(freq)} — Ziehen zum Verschieben, Doppelklick zum Entfernen`;
+      title.textContent = `${formatFreq(freq)} (${trialsCount}× gemessen) — Ziehen zum Verschieben, Doppelklick zum Entfernen`;
 
-      // Drag with Pointer Events (works with mouse & touch)
       circle.addEventListener("pointerdown", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -748,7 +835,6 @@
             state.frequencies = generateFrequencies(minF, maxF, 2);
           }
           state.config.freqCount = state.frequencies.length;
-          els.freqCount.value = state.config.freqCount;
           saveState();
           saveStoredPrefs(state.config, viewPrefs, state.frequencies);
           renderSetupListsAndPreview();
@@ -760,17 +846,146 @@
         renderInteractiveFrequencyBand();
       });
 
-      // Double-click removes point (if > 2 remain)
       circle.addEventListener("dblclick", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
         if (state.frequencies.length <= 2) return;
         state.frequencies.splice(idx, 1);
         state.config.freqCount = state.frequencies.length;
-        els.freqCount.value = state.config.freqCount;
         saveState();
         saveStoredPrefs(state.config, viewPrefs, state.frequencies);
         renderSetupListsAndPreview();
+      });
+    });
+
+    // Draggable Lower & Upper Cutoff Frequency Handles (minFreq / maxFreq)
+    const rangeLayer = svgEl("g", null, svg);
+    [
+      { side: "min", freq: minF, x: xMinBound, label: formatFreq(minF) },
+      { side: "max", freq: maxF, x: xMaxBound, label: formatFreq(maxF) }
+    ].forEach(({ side, x, label }) => {
+      const isDragging = activeRangeDrag === side;
+      const color = "#f59e0b";
+
+      // Vertical boundary line
+      svgEl("line", {
+        x1: x,
+        x2: x,
+        y1: pad.top - 4,
+        y2: pad.top + plotH + 4,
+        stroke: color,
+        "stroke-width": isDragging ? 2.8 : 2,
+        "pointer-events": "none"
+      }, rangeLayer);
+
+      // Top label pill showing exact cutoff Hz
+      const pillW = Math.max(46, label.length * 6.8 + 10);
+      const pillX = Math.max(4, Math.min(width - pillW - 4, x - pillW / 2));
+      const handleGroup = svgEl("g", {
+        class: "range-handle" + (isDragging ? " dragging" : "")
+      }, rangeLayer);
+
+      svgEl("rect", {
+        x: pillX,
+        y: 6,
+        width: pillW,
+        height: 20,
+        rx: 6,
+        fill: isDragging ? color : "#292216",
+        stroke: color,
+        "stroke-width": 1.4
+      }, handleGroup);
+
+      const txt = svgEl("text", {
+        x: pillX + pillW / 2,
+        y: 19.5,
+        "text-anchor": "middle",
+        fill: isDragging ? "#0f1117" : "#fcd34d",
+        "font-size": 10.5,
+        "font-weight": 700,
+        "pointer-events": "none"
+      }, handleGroup);
+      txt.textContent = label;
+
+      // Invisible wider grab bar along the vertical line for effortless dragging
+      svgEl("rect", {
+        x: x - 9,
+        y: pad.top - 4,
+        width: 18,
+        height: plotH + 8,
+        fill: "transparent"
+      }, handleGroup);
+
+      // Small grip knob in the middle of the vertical bar
+      svgEl("rect", {
+        x: x - 4,
+        y: pad.top + plotH / 2 - 11,
+        width: 8,
+        height: 22,
+        rx: 4,
+        fill: color,
+        stroke: "#0f1117",
+        "stroke-width": 1.2
+      }, handleGroup);
+
+      const title = svgEl("title", null, handleGroup);
+      title.textContent =
+        side === "min"
+          ? `Untere Grenzfrequenz: ${label} — Ziehen zum Ändern`
+          : `Obere Grenzfrequenz: ${label} — Ziehen zum Ändern`;
+
+      handleGroup.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        activeRangeDrag = side;
+
+        const onMove = (moveEv) => {
+          const rect = svg.getBoundingClientRect();
+          const svgX = ((moveEv.clientX - rect.left) / rect.width) * width;
+          const rawF = xToFreq(svgX);
+
+          if (side === "min") {
+            const clamped = Math.max(FULL_MIN_HZ, Math.min(state.config.maxFreq - 100, rawF));
+            if (clamped !== state.config.minFreq) {
+              state.config.minFreq = clamped;
+              state.frequencies = generateFrequencies(
+                state.config.minFreq,
+                state.config.maxFreq,
+                state.config.freqCount
+              );
+              renderInteractiveFrequencyBand();
+              renderFreqChipsAndDuration();
+            }
+          } else {
+            const clamped = Math.max(state.config.minFreq + 100, Math.min(FULL_MAX_HZ, rawF));
+            if (clamped !== state.config.maxFreq) {
+              state.config.maxFreq = clamped;
+              state.frequencies = generateFrequencies(
+                state.config.minFreq,
+                state.config.maxFreq,
+                state.config.freqCount
+              );
+              renderInteractiveFrequencyBand();
+              renderFreqChipsAndDuration();
+            }
+          }
+        };
+
+        const onUp = () => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          activeRangeDrag = null;
+          state.config.freqCount = state.frequencies.length;
+          saveState();
+          saveStoredPrefs(state.config, viewPrefs, state.frequencies);
+          renderSetupListsAndPreview();
+        };
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+        renderInteractiveFrequencyBand();
       });
     });
   }
@@ -827,16 +1042,13 @@
       els.personList.appendChild(row);
     });
 
+    renderTrialsDotPicker();
     renderInteractiveFrequencyBand();
     renderFreqChipsAndDuration();
   }
 
   [
     els.personCount,
-    els.freqCount,
-    els.trialsPerFreq,
-    els.minFreq,
-    els.maxFreq,
     els.rampSpeed,
     els.earMode,
     els.orderMode,
@@ -844,6 +1056,11 @@
   ].forEach((input) => {
     input.addEventListener("change", () => syncConfigFromInputs(false));
   });
+
+  els.btnFreqDec.addEventListener("click", () => setFreqCountGraphical(state.config.freqCount - 1));
+  els.btnFreqInc.addEventListener("click", () => setFreqCountGraphical(state.config.freqCount + 1));
+  els.btnTrialsDec.addEventListener("click", () => setTrialsPerFreqGraphical(state.config.trialsPerFreq - 1));
+  els.btnTrialsInc.addEventListener("click", () => setTrialsPerFreqGraphical(state.config.trialsPerFreq + 1));
 
   els.btnDistributeFreqs.addEventListener("click", () => {
     syncConfigFromInputs(true);

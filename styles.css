@@ -316,6 +316,117 @@ select:focus {
   grid-column: 1 / -1;
 }
 
+.form-grid-compact {
+  margin-top: 14px;
+}
+
+.form-group-center {
+  justify-content: center;
+}
+
+/* Interactive Frequency Diagram Card */
+.freq-diagram-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+}
+
+.freq-diagram-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.diagram-control-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.diagram-control-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.stepper-btn {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  width: 28px;
+  height: 26px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.12s;
+}
+
+.stepper-btn:hover {
+  background: rgba(79, 140, 255, 0.22);
+}
+
+.stepper-val {
+  min-width: 34px;
+  text-align: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+}
+
+.trials-dot-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.trial-dot-btn {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  background: #333b52;
+  cursor: pointer;
+  transition: transform 0.1s, background 0.12s;
+}
+
+.trial-dot-btn:hover {
+  transform: scale(1.25);
+}
+
+.trial-dot-btn.active {
+  background: var(--primary);
+}
+
+.range-handle {
+  cursor: ew-resize;
+}
+
+.range-handle.dragging {
+  filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.85));
+}
+
 .form-group label {
   font-size: 0.85rem;
   font-weight: 600;
