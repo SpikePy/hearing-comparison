@@ -325,6 +325,31 @@
               </div>
             </div>
 
+            <div class="live-db-meter" id="live-db-meter">
+              <div class="live-db-header">
+                <span class="live-db-label">Aktueller Pegel</span>
+                <span class="live-db-value" id="live-db-value">—</span>
+              </div>
+              <input
+                type="range"
+                id="live-db-slider"
+                class="live-db-slider"
+                min="-85"
+                max="-3"
+                step="0.1"
+                value="-85"
+                disabled
+                aria-label="Aktueller Ausgabepegel in dBFS"
+              />
+              <div class="live-db-scale">
+                <span>-85 dB</span>
+                <span>-65 dB</span>
+                <span>-45 dB</span>
+                <span>-25 dB</span>
+                <span>-3 dB</span>
+              </div>
+            </div>
+
             <p class="stage-instruction" id="stage-instruction">
               Klicke auf „Starten“, um die Messung für diese Person zu beginnen.
               Sobald du den Ton hörst, klicke den großen Button oder drücke die <strong>Leertaste</strong>.

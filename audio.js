@@ -254,8 +254,9 @@
     /**
      * Start a pure tone at `frequencyHz` ramping smoothly from MIN_DB to MAX_DB.
      * `channel` may be "both", "left", or "right".
+     * Optional `onProgress(db)` is called on each animation frame with the live dBFS level.
      */
-    startRamp(frequencyHz, rampDbPerSec, channel, onMaxReached) {
+    startRamp(frequencyHz, rampDbPerSec, channel, onMaxReached, onProgress) {
       this.stop();
       const ctx = this.ensureContext();
       const now = ctx.currentTime;
@@ -290,18 +291,22 @@
       this.startTime = now + 0.02;
       this.isPlaying = true;
 
+      if (typeof onProgress === "function") onProgress(this.minDb);
+
       const tick = () => {
         if (!this.isPlaying || !this.ctx) return;
         const elapsed = Math.max(0, this.ctx.currentTime - this.startTime);
         const db = this.minDb + elapsed * this.rampDbPerSec;
         if (db >= this.maxDb) {
           this.currentDb = this.maxDb;
+          if (typeof onProgress === "function") onProgress(this.maxDb);
           const cb = this.onMaxReached;
           this.stop();
           if (typeof cb === "function") cb(this.maxDb);
           return;
         }
         this.currentDb = db;
+        if (typeof onProgress === "function") onProgress(db);
         this.rafId = requestAnimationFrame(tick);
       };
       this.rafId = requestAnimationFrame(tick);

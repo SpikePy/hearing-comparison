@@ -341,6 +341,8 @@
     stageFreqLabel: document.getElementById("stage-freq-label"),
     stageTrialLabel: document.getElementById("stage-trial-label"),
     soundVisualizer: document.getElementById("sound-visualizer"),
+    liveDbSlider: document.getElementById("live-db-slider"),
+    liveDbValue: document.getElementById("live-db-value"),
     stageInstruction: document.getElementById("stage-instruction"),
     stageFeedback: document.getElementById("stage-feedback"),
     btnStartResume: document.getElementById("btn-start-resume"),
@@ -1587,6 +1589,23 @@
     }
   }
 
+  function setLiveDbMeter(db, statusText) {
+    if (!els.liveDbSlider || !els.liveDbValue) return;
+    const minDb = window.HearingAudio.MIN_DB;
+    const maxDb = window.HearingAudio.MAX_DB;
+    els.liveDbSlider.min = String(minDb);
+    els.liveDbSlider.max = String(maxDb);
+
+    if (typeof db === "number" && Number.isFinite(db)) {
+      const clamped = Math.max(minDb, Math.min(maxDb, db));
+      els.liveDbSlider.value = clamped.toFixed(1);
+      els.liveDbValue.textContent = statusText || `${db.toFixed(1).replace(".", ",")} dBFS`;
+    } else {
+      els.liveDbSlider.value = String(minDb);
+      els.liveDbValue.textContent = statusText || "—";
+    }
+  }
+
   function updateStageUI() {
     const person = state.persons[state.activePersonIndex];
     if (!person) return;
@@ -1605,6 +1624,7 @@
     if (done >= target && target > 0) {
       runner.phase = "done";
       updateEarPill("both");
+      setLiveDbMeter(null, "—");
       els.stageFreqLabel.textContent = "Abgeschlossen";
       els.stageTrialLabel.textContent = `${target} / ${target}`;
       els.stageInstruction.innerHTML =
@@ -1624,6 +1644,7 @@
 
     if (runner.phase === "idle" || runner.phase === "paused") {
       updateEarPill("both");
+      setLiveDbMeter(null, "—");
       els.stageFreqLabel.textContent = runner.phase === "paused" ? "Pausiert" : "Bereit";
       els.stageTrialLabel.textContent = `${done} / ${target}`;
       els.stageInstruction.innerHTML =
@@ -1645,11 +1666,13 @@
         els.stageInstruction.textContent =
           `Vorschau-Ton (${EAR_LABELS[channel]}): Merke dir diese Tonhöhe – gleich startet die leise Messung...`;
         els.soundVisualizer.classList.add("preview");
+        setLiveDbMeter(window.HearingAudio.MAX_DB, "-0,5 dBFS (Orientierungston)");
         els.btnHear.disabled = true;
       } else if (runner.phase === "waiting") {
         els.stageInstruction.textContent =
           `Gleich startet die Messung (${EAR_LABELS[channel]}) – höre genau hin...`;
         els.soundVisualizer.classList.add("waiting");
+        setLiveDbMeter(null, "Stille...");
         els.btnHear.disabled = false;
       } else {
         els.stageInstruction.textContent =
@@ -1718,6 +1741,11 @@
         runner.currentItem.channel,
         (maxDb) => {
           recordTrialResult(maxDb, true);
+        },
+        (liveDb) => {
+          if (runner.phase === "playing") {
+            setLiveDbMeter(liveDb);
+          }
         }
       );
     }, delayMs);
