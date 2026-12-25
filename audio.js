@@ -162,8 +162,8 @@
     }
 
     /**
-     * Play a short preview tone (~420ms at full volume, -0.5 dBFS) before a trial
-     * so the listener knows exactly what pitch and ear to listen for.
+     * Play a 1-second preview tone at full volume (-0.5 dBFS) before the first trial
+     * of a frequency so the listener knows exactly what pitch and ear to listen for.
      */
     playPreviewTone(frequencyHz, channel, onEnd) {
       this.stop();
@@ -178,13 +178,13 @@
       const targetGain = dbToGain(-0.5);
       gain.gain.setValueAtTime(0.00001, now);
       gain.gain.linearRampToValueAtTime(targetGain, now + 0.025);
-      gain.gain.setValueAtTime(targetGain, now + 0.36);
-      gain.gain.linearRampToValueAtTime(0.00001, now + 0.42);
+      gain.gain.setValueAtTime(targetGain, now + 0.96);
+      gain.gain.linearRampToValueAtTime(0.00001, now + 1.0);
 
       osc.connect(gain);
       connectToChannel(ctx, gain, channel || "both");
       osc.start(now);
-      osc.stop(now + 0.45);
+      osc.stop(now + 1.02);
 
       this.osc = osc;
       this.gainNode = gain;
@@ -195,7 +195,7 @@
         this.osc = null;
         this.gainNode = null;
         if (typeof onEnd === "function") onEnd();
-      }, 470);
+      }, 1050);
     }
 
     /**

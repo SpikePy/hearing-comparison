@@ -1092,9 +1092,10 @@
     });
 
     const target = getTotalTrialsTarget();
-    const previewExtra = state.config.previewTone !== false ? 0.6 : 0;
-    const avgSecPerTrial = 1.2 + previewExtra + (32 / state.config.rampSpeed);
-    const totalSec = Math.round(target * avgSecPerTrial);
+    const previewTotalSec =
+      state.config.previewTone !== false ? state.frequencies.length * getActiveChannels().length * 1.1 : 0;
+    const avgSecPerTrial = 1.2 + (32 / state.config.rampSpeed);
+    const totalSec = Math.round(target * avgSecPerTrial + previewTotalSec);
     const mins = Math.floor(totalSec / 60);
     const secs = totalSec % 60;
     const earNote = state.config.earMode === "separate" ? " (Links + Rechts)" : "";
@@ -1637,8 +1638,11 @@
     }
 
     runner.currentItem = runner.queue[0];
+    const person = state.persons[state.activePersonIndex];
+    const isFirstTrialForFreq =
+      person && getTrials(person, runner.currentItem.freq, runner.currentItem.channel).length === 0;
 
-    if (state.config.previewTone !== false) {
+    if (state.config.previewTone !== false && isFirstTrialForFreq) {
       runner.phase = "preview";
       updateStageUI();
       audio.playPreviewTone(runner.currentItem.freq, runner.currentItem.channel, () => {
