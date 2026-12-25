@@ -25,13 +25,13 @@
   function formatFreq(hz) {
     if (hz >= 1000) {
       const k = hz / 1000;
-      return (Number.isInteger(k) ? k : k.toFixed(1).replace(".", ",")) + " kHz";
+      return (Number.isInteger(k) ? k : k.toFixed(1)) + " kHz";
     }
     return Math.round(hz) + " Hz";
   }
 
   function formatDb(db) {
-    return db.toFixed(1).replace(".", ",") + " dB";
+    return db.toFixed(1) + " dB";
   }
 
   function quantile(sorted, q) {
@@ -200,7 +200,7 @@
       fill: "#9aa4b8",
       "font-size": 12
     }, g);
-    xTitle.textContent = "Frequenz (logarithmische Skala)";
+    xTitle.textContent = "Frequency (logarithmic scale)";
 
     const yTitle = el("text", {
       x: 16,
@@ -211,13 +211,13 @@
       transform: `rotate(-90 16 ${padding.top + plotH / 2})`
     }, g);
     yTitle.textContent = invertY
-      ? "Hörschwelle in dBFS (leiser oben)"
-      : "Hörschwelle in dBFS (leiser unten)";
+      ? "Hearing Threshold in dBFS (quieter at top)"
+      : "Hearing Threshold in dBFS (quieter at bottom)";
   }
 
   /**
    * Render a per-person Boxplot chart with bold lines connecting all means across frequencies.
-   * `seriesList` has 1 entry (e.g. "Beide Ohren", or filtered L/R) or 2 entries (Left & Right paired side-by-side).
+   * `seriesList` has 1 entry (e.g. "Both Ears", or filtered L/R) or 2 entries (Left & Right paired side-by-side).
    * Each series: { label, color, dashed, getTrials(freq) }
    */
   function renderPersonBoxplot(container, personName, seriesList, frequencies, options) {
@@ -238,7 +238,7 @@
     const svg = el("svg", {
       viewBox: `0 0 ${width} ${height}`,
       role: "img",
-      "aria-label": `Boxplot-Diagramm mit Mittelwert-Frequenzverlauf für ${personName}`
+      "aria-label": `Boxplot chart with mean frequency curve for ${personName}`
     }, container);
 
     const scales = createScales(frequencies, width, height, padding, opts.invertY, opts.yMin, opts.yMax);
@@ -365,7 +365,7 @@
         });
       });
 
-      // Connected Mean Line (Frequenzverlauf)
+      // Connected Mean Line (frequency response curve)
       if (meanPoints.length >= 2) {
         const pathD = meanPoints
           .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
@@ -431,7 +431,7 @@
     const svg = el("svg", {
       viewBox: `0 0 ${width} ${height}`,
       role: "img",
-      "aria-label": "Vergleichsdiagramm der Mittelwert-Frequenzverläufe aller Personen"
+      "aria-label": "Comparison chart of mean frequency curves for all participants"
     }, container);
 
     const scales = createScales(frequencies, width, height, padding, opts.invertY, opts.yMin, opts.yMax);

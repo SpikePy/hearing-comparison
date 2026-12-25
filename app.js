@@ -1,5 +1,5 @@
 /**
- * Main application controller for Hörvergleich (Multi-Person Hearing Comparison).
+ * Main application controller for Hearing Comparison (Multi-Person Audiometry).
  * Supports measuring both ears simultaneously ("both") or left/right ear separately ("separate").
  */
 (function () {
@@ -28,15 +28,15 @@
   };
 
   const EAR_LABELS = {
-    both: "Beide Ohren",
-    left: "Linkes Ohr (L)",
-    right: "Rechtes Ohr (R)"
+    both: "Both Ears",
+    left: "Left Ear (L)",
+    right: "Right Ear (R)"
   };
 
   const EAR_SHORT = {
-    both: "Beide",
-    left: "Links",
-    right: "Rechts"
+    both: "Both",
+    left: "Left",
+    right: "Right"
   };
 
   const audio = new window.HearingAudio.HearingAudioEngine();
@@ -428,12 +428,12 @@
   // ==================== SETUP VIEW ====================
   function flashSavedIndicator(customText) {
     if (!els.prefsSavedIndicator) return;
-    els.prefsSavedIndicator.textContent = customText || "✓ Lokal gespeichert";
+    els.prefsSavedIndicator.textContent = customText || "✓ Saved locally";
     els.prefsSavedIndicator.style.opacity = "1";
     if (savedIndicatorTimer) clearTimeout(savedIndicatorTimer);
     savedIndicatorTimer = setTimeout(() => {
       if (els.prefsSavedIndicator) {
-        els.prefsSavedIndicator.textContent = "✓ Lokal gespeichert";
+        els.prefsSavedIndicator.textContent = "✓ Saved locally";
       }
     }, 2000);
   }
@@ -441,12 +441,12 @@
   function renderPresetSelector() {
     if (!els.selectPreset) return;
     const prev = els.selectPreset.value;
-    els.selectPreset.innerHTML = '<option value="">— Voreinstellung laden —</option>';
+    els.selectPreset.innerHTML = '<option value="">— Load Preset —</option>';
     presets.forEach((p) => {
       const opt = document.createElement("option");
       opt.value = p.id;
       const earTxt = p.config.earMode === "separate" ? "L/R" : "Stereo";
-      opt.textContent = `${p.name} (${p.config.personCount} Pers., ${p.config.freqCount} Freq., ${p.config.trialsPerFreq}×, ${earTxt})`;
+      opt.textContent = `${p.name} (${p.config.personCount} ppl, ${p.config.freqCount} freq, ${p.config.trialsPerFreq}×, ${earTxt})`;
       els.selectPreset.appendChild(opt);
     });
     if (presets.some((p) => p.id === prev)) {
@@ -561,8 +561,8 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "trial-dot-btn" + (i <= state.config.trialsPerFreq ? " active" : "");
-      btn.title = `${i} Messung${i === 1 ? "" : "en"} pro Frequenz`;
-      btn.setAttribute("aria-label", `${i} Messungen pro Frequenz`);
+      btn.title = `${i} trial${i === 1 ? "" : "s"} per frequency`;
+      btn.setAttribute("aria-label", `${i} trials per frequency`);
       btn.addEventListener("click", () => setTrialsPerFreqGraphical(i));
       els.trialsDotPicker.appendChild(btn);
     }
@@ -571,7 +571,7 @@
   function updateRampSpeedReadout(speed) {
     if (!els.rampSpeedReadout) return;
     const val = Math.max(1, Math.min(20, Number(speed) || 6));
-    els.rampSpeedReadout.textContent = `${val.toFixed(1).replace(".", ",")} dB/s`;
+    els.rampSpeedReadout.textContent = `${val.toFixed(1)} dB/s`;
   }
 
   function renderSetup() {
@@ -658,7 +658,7 @@
     const svg = svgEl("svg", {
       viewBox: `0 0 ${width} ${height}`,
       role: "group",
-      "aria-label": "Interaktives Frequenzband zur grafischen Einstellung von Bereich, Frequenzen und Messpunkten",
+      "aria-label": "Interactive frequency band for configuring range, frequencies, and trials",
       style: "touch-action: none;"
     }, container);
 
@@ -852,7 +852,7 @@
       }, handleLayer);
 
       const title = svgEl("title", null, circle);
-      title.textContent = `${formatFreq(freq)} (${trialsCount}× gemessen) — Ziehen zum Verschieben, Doppelklick zum Entfernen`;
+      title.textContent = `${formatFreq(freq)} (${trialsCount}× trials) — Drag to move, double-click to remove`;
 
       circle.addEventListener("pointerdown", (ev) => {
         ev.preventDefault();
@@ -981,8 +981,8 @@
       const title = svgEl("title", null, handleGroup);
       title.textContent =
         side === "min"
-          ? `Untere Grenzfrequenz: ${label} — Ziehen zum Ändern`
-          : `Obere Grenzfrequenz: ${label} — Ziehen zum Ändern`;
+          ? `Lower cutoff frequency: ${label} — Drag to adjust`
+          : `Upper cutoff frequency: ${label} — Drag to adjust`;
 
       handleGroup.addEventListener("pointerdown", (ev) => {
         ev.preventDefault();
@@ -1065,7 +1065,7 @@
       inp.max = String(FULL_MAX_HZ);
       inp.step = "1";
       inp.value = String(freq);
-      inp.setAttribute("aria-label", `Frequenz ${freq} Hz bearbeiten`);
+      inp.setAttribute("aria-label", `Edit frequency ${freq} Hz`);
 
       const commitEdit = () => {
         const parsed = Math.round(Number(inp.value));
@@ -1109,7 +1109,7 @@
       rmBtn.type = "button";
       rmBtn.className = "freq-edit-remove";
       rmBtn.textContent = "×";
-      rmBtn.title = `${freq} Hz entfernen`;
+      rmBtn.title = `Remove ${freq} Hz`;
       rmBtn.disabled = state.frequencies.length <= 2;
       rmBtn.addEventListener("click", () => {
         if (state.frequencies.length <= 2) return;
@@ -1132,20 +1132,20 @@
     const totalSec = Math.round(target * avgSecPerTrial + previewTotalSec);
     const mins = Math.floor(totalSec / 60);
     const secs = totalSec % 60;
-    const earNote = state.config.earMode === "separate" ? " (Links + Rechts)" : "";
+    const earNote = state.config.earMode === "separate" ? " (Left + Right)" : "";
     els.previewDurationEst.textContent =
-      `ca. ${mins > 0 ? mins + " Min. " : ""}${secs} Sek. pro Person (${target} Messungen${earNote})`;
+      `approx. ${mins > 0 ? mins + " min " : ""}${secs} s per person (${target} trials${earNote})`;
   }
 
   function handleAddManualFrequency() {
     if (!els.inputAddFreq) return;
     if (state.frequencies.length >= 20) {
-      alert("Maximal 20 Frequenzen gleichzeitig möglich.");
+      alert("A maximum of 20 frequencies is supported at once.");
       return;
     }
     const parsed = Math.round(Number(els.inputAddFreq.value));
     if (!Number.isFinite(parsed) || parsed < FULL_MIN_HZ || parsed > FULL_MAX_HZ) {
-      alert(`Bitte eine Frequenz zwischen ${FULL_MIN_HZ} Hz und ${FULL_MAX_HZ} Hz eingeben.`);
+      alert(`Please enter a frequency between ${FULL_MIN_HZ} Hz and ${FULL_MAX_HZ} Hz.`);
       return;
     }
     if (!state.frequencies.includes(parsed)) {
@@ -1156,7 +1156,7 @@
       saveState();
       saveStoredPrefs(state.config, viewPrefs, state.frequencies);
       renderSetupListsAndPreview();
-      flashSavedIndicator(`✓ ${formatFreq(parsed)} hinzugefügt`);
+      flashSavedIndicator(`✓ Added ${formatFreq(parsed)}`);
     }
     els.inputAddFreq.value = "";
     els.inputAddFreq.focus();
@@ -1179,7 +1179,7 @@
       input.value = person.name;
       input.maxLength = 32;
       input.placeholder = `Person ${idx + 1}`;
-      input.setAttribute("aria-label", `Name für Person ${idx + 1}`);
+      input.setAttribute("aria-label", `Name for Person ${idx + 1}`);
       input.addEventListener("input", () => {
         person.name = input.value.trim() || `Person ${idx + 1}`;
         saveState();
@@ -1187,7 +1187,7 @@
 
       const badge = document.createElement("span");
       badge.className = "person-status-badge" + (done >= target && target > 0 ? " done" : "");
-      badge.textContent = `${done}/${target} Messungen`;
+      badge.textContent = `${done}/${target} trials`;
 
       row.append(dot, input, badge);
       els.personList.appendChild(row);
@@ -1230,7 +1230,7 @@
 
   els.btnDistributeFreqs.addEventListener("click", () => {
     syncConfigFromInputs(true);
-    flashSavedIndicator("✓ Gleichmäßig verteilt");
+    flashSavedIndicator("✓ Distributed evenly");
   });
 
   els.btnResetParams.addEventListener("click", () => {
@@ -1254,13 +1254,13 @@
     saveState();
     saveStoredPrefs(state.config, viewPrefs, state.frequencies);
     renderSetup();
-    flashSavedIndicator("✓ Standardwerte geladen");
+    flashSavedIndicator("✓ Defaults restored");
   });
 
   els.btnSavePreset.addEventListener("click", () => {
     syncConfigFromInputs(false);
-    const defaultName = `Setup ${presets.length + 1}`;
-    const name = prompt("Name für diese Voreinstellung:", defaultName);
+    const defaultName = `Preset ${presets.length + 1}`;
+    const name = prompt("Name for this preset:", defaultName);
     if (!name || !name.trim()) return;
     const cleanName = name.trim().slice(0, 40);
     const existing = presets.find((p) => p.name.toLowerCase() === cleanName.toLowerCase());
@@ -1284,7 +1284,7 @@
       els.selectPreset.value = saved.id;
       els.btnDeletePreset.classList.remove("hidden");
     }
-    flashSavedIndicator(`✓ „${cleanName}“ gespeichert`);
+    flashSavedIndicator(`✓ Saved “${cleanName}”`);
   });
 
   els.selectPreset.addEventListener("change", () => {
@@ -1296,7 +1296,7 @@
       applyConfigObject(found.config, found.frequencies);
       els.selectPreset.value = id;
       els.btnDeletePreset.classList.remove("hidden");
-      flashSavedIndicator(`✓ „${found.name}“ geladen`);
+      flashSavedIndicator(`✓ Loaded “${found.name}”`);
     }
   });
 
@@ -1304,7 +1304,7 @@
     const id = els.selectPreset.value;
     const found = presets.find((p) => p.id === id);
     if (!found) return;
-    if (!confirm(`Gespeicherte Voreinstellung „${found.name}“ löschen?`)) return;
+    if (!confirm(`Delete saved preset “${found.name}”?`)) return;
     presets = presets.filter((p) => p.id !== id);
     savePresets(presets);
     els.selectPreset.value = "";
@@ -1328,11 +1328,11 @@
       btn.classList.toggle("active", Number(btn.dataset.db) === db);
     });
     if (calPlaying) {
-      els.btnCalPlayStop.textContent = `■ Referenzton stoppen (${formatFreq(freqHz)})`;
+      els.btnCalPlayStop.textContent = `■ Stop Reference Tone (${formatFreq(freqHz)})`;
       els.btnCalPlayStop.classList.remove("btn-primary");
       els.btnCalPlayStop.classList.add("btn-secondary");
     } else {
-      els.btnCalPlayStop.textContent = `▶ Referenzton starten (${formatFreq(freqHz)})`;
+      els.btnCalPlayStop.textContent = `▶ Start Reference Tone (${formatFreq(freqHz)})`;
       els.btnCalPlayStop.classList.remove("btn-secondary");
       els.btnCalPlayStop.classList.add("btn-primary");
     }
@@ -1413,17 +1413,17 @@
     try {
       audio.playStereoCheck(
         (step) => {
-          els.btnStereoCheck.textContent = step === "left" ? "Ton auf LINKS..." : "Ton auf RECHTS...";
+          els.btnStereoCheck.textContent = step === "left" ? "Playing LEFT..." : "Playing RIGHT...";
         },
         () => {
           els.btnStereoCheck.disabled = false;
-          els.btnStereoCheck.textContent = "Links / Rechts prüfen";
+          els.btnStereoCheck.textContent = "Check Left / Right";
         }
       );
     } catch (err) {
       alert(err.message);
       els.btnStereoCheck.disabled = false;
-      els.btnStereoCheck.textContent = "Links / Rechts prüfen";
+      els.btnStereoCheck.textContent = "Check Left / Right";
     }
   });
 
@@ -1433,7 +1433,7 @@
   });
 
   els.btnResetAll.addEventListener("click", () => {
-    if (!confirm("Alle Messdaten löschen? (Deine gespeicherten Voreinstellungen bleiben erhalten.)")) return;
+    if (!confirm("Clear all measurement data? (Your saved preferences and presets will be kept.)")) return;
     stopRunner();
     state = createDefaultState();
     saveState();
@@ -1452,13 +1452,14 @@
       maxFreq: 16000,
       rampSpeed: 6,
       earMode,
-      orderMode: "shuffled"
+      orderMode: "shuffled",
+      previewTone: true
     };
     const freqs = generateFrequencies(config.minFreq, config.maxFreq, config.freqCount);
 
     const profiles = [
       {
-        name: "Anna (24 J.)",
+        name: "Anna (24 y)",
         color: PALETTE[0],
         both:  [-47, -53, -58, -61, -60, -56, -50, -39],
         left:  [-47, -53, -58, -61, -60, -56, -50, -39],
@@ -1466,7 +1467,7 @@
         spread: 2.6
       },
       {
-        name: "Lukas (38 J.)",
+        name: "Lucas (38 y)",
         color: PALETTE[1],
         both:  [-44, -50, -55, -57, -54, -47, -37, -23],
         left:  [-45, -51, -56, -58, -55, -48, -39, -25],
@@ -1475,7 +1476,7 @@
         spread: 3.2
       },
       {
-        name: "Martin (56 J.)",
+        name: "Martin (56 y)",
         color: PALETTE[2],
         both:  [-42, -48, -51, -52, -46, -36, -24, -10],
         left:  [-42, -48, -51, -52, -46, -37, -25, -11],
@@ -1581,7 +1582,7 @@
 
       const meta = document.createElement("span");
       meta.className = "person-tab-meta";
-      meta.textContent = done >= target ? "Fertig ✓" : `${done}/${target}`;
+      meta.textContent = done >= target ? "Done ✓" : `${done}/${target}`;
 
       tab.append(left, meta);
       tab.addEventListener("click", () => {
@@ -1612,7 +1613,7 @@
       els.stageEarLabel.classList.add("pill-ear-right");
     } else {
       els.stageEarLabel.textContent =
-        state.config.earMode === "separate" ? "Links & Rechts" : EAR_LABELS.both;
+        state.config.earMode === "separate" ? "Left & Right" : EAR_LABELS.both;
       els.stageEarLabel.classList.add("pill-ear-both");
     }
   }
@@ -1627,7 +1628,7 @@
     if (typeof db === "number" && Number.isFinite(db)) {
       const clamped = Math.max(minDb, Math.min(maxDb, db));
       els.liveDbSlider.value = clamped.toFixed(1);
-      els.liveDbValue.textContent = statusText || `${db.toFixed(1).replace(".", ",")} dBFS`;
+      els.liveDbValue.textContent = statusText || `${db.toFixed(1)} dBFS`;
     } else {
       els.liveDbSlider.value = String(minDb);
       els.liveDbValue.textContent = statusText || "—";
@@ -1644,7 +1645,7 @@
 
     els.stagePersonDot.style.background = person.color;
     els.stagePersonName.textContent = person.name;
-    els.stageProgressText.textContent = `${done} / ${target} Messungen`;
+    els.stageProgressText.textContent = `${done} / ${target} trials`;
     els.stageProgressBar.style.width = pct.toFixed(1) + "%";
 
     els.soundVisualizer.classList.remove("preview", "waiting", "playing");
@@ -1653,11 +1654,11 @@
       runner.phase = "done";
       updateEarPill("both");
       setLiveDbMeter(null, "—");
-      els.stageFreqLabel.textContent = "Abgeschlossen";
+      els.stageFreqLabel.textContent = "Completed";
       els.stageTrialLabel.textContent = `${target} / ${target}`;
       els.stageInstruction.innerHTML =
-        `Alle Messungen für <strong>${escapeHtml(person.name)}</strong> sind abgeschlossen! ` +
-        `Übergib den Kopfhörer an die nächste Person (Systemlautstärke nicht verändern) oder öffne die Auswertung.`;
+        `All measurements for <strong>${escapeHtml(person.name)}</strong> are complete! ` +
+        `Hand the headphones to the next person (do not change system volume) or view the results.`;
       els.btnStartResume.classList.add("hidden");
       els.btnHear.classList.add("hidden");
       els.btnSkipFreq.classList.add("hidden");
@@ -1673,12 +1674,12 @@
     if (runner.phase === "idle" || runner.phase === "paused") {
       updateEarPill("both");
       setLiveDbMeter(null, "—");
-      els.stageFreqLabel.textContent = runner.phase === "paused" ? "Pausiert" : "Bereit";
+      els.stageFreqLabel.textContent = runner.phase === "paused" ? "Paused" : "Ready";
       els.stageTrialLabel.textContent = `${done} / ${target}`;
       els.stageInstruction.innerHTML =
-        `Klicke auf <strong>„${done > 0 ? "Fortsetzen" : "Messung starten"}“</strong>. ` +
-        `Jeder Ton startet sehr leise und wird langsam lauter. Klicke sofort oder drücke die <strong>Leertaste</strong>, sobald du ihn wahrnimmst.`;
-      els.btnStartResume.textContent = done > 0 ? "Messung fortsetzen" : "Messung starten";
+        `Click <strong>“${done > 0 ? "Resume" : "Start Measurement"}”</strong>. ` +
+        `Each tone starts very quietly and gets louder over time. Click immediately or press <strong>Spacebar</strong> as soon as you hear it.`;
+      els.btnStartResume.textContent = done > 0 ? "Resume Measurement" : "Start Measurement";
       els.btnStartResume.classList.remove("hidden");
       els.btnHear.classList.add("hidden");
       els.btnSkipFreq.classList.add("hidden");
@@ -1688,23 +1689,23 @@
       const completedForPair = getTrials(person, freq, channel).length;
       updateEarPill(channel);
       els.stageFreqLabel.textContent = formatFreq(freq);
-      els.stageTrialLabel.textContent = `Messung ${completedForPair + 1} von ${state.config.trialsPerFreq}`;
+      els.stageTrialLabel.textContent = `Trial ${completedForPair + 1} of ${state.config.trialsPerFreq}`;
 
       if (runner.phase === "preview") {
         els.stageInstruction.textContent =
-          `Vorschau-Ton (${EAR_LABELS[channel]}): Merke dir diese Tonhöhe – gleich startet die leise Messung...`;
+          `Orientation tone (${EAR_LABELS[channel]}): Remember this pitch — the quiet measurement will start shortly...`;
         els.soundVisualizer.classList.add("preview");
-        setLiveDbMeter(window.HearingAudio.MAX_DB, "-0,5 dBFS (Orientierungston)");
+        setLiveDbMeter(window.HearingAudio.MAX_DB, "-0.5 dBFS (Orientation Tone)");
         els.btnHear.disabled = true;
       } else if (runner.phase === "waiting") {
         els.stageInstruction.textContent =
-          `Gleich startet die Messung (${EAR_LABELS[channel]}) – höre genau hin...`;
+          `Measurement starting shortly (${EAR_LABELS[channel]}) — listen closely...`;
         els.soundVisualizer.classList.add("waiting");
-        setLiveDbMeter(null, "Stille...");
+        setLiveDbMeter(null, "Silence...");
         els.btnHear.disabled = false;
       } else {
         els.stageInstruction.textContent =
-          `Ton läuft (${EAR_LABELS[channel]}) und wird lauter – klicke sofort, sobald du ihn hörst!`;
+          `Tone playing (${EAR_LABELS[channel]}) and getting louder — click immediately as soon as you hear it!`;
         els.soundVisualizer.classList.add("playing");
         els.btnHear.disabled = false;
       }
@@ -1782,7 +1783,7 @@
   function launchNextTrial() {
     if (!runner.queue.length) {
       stopRunner();
-      setFeedback("Alle Messungen für diese Person abgeschlossen!", "ok");
+      setFeedback("All measurements for this person are complete!", "ok");
       renderPersonSidebar();
       updateStageUI();
       return;
@@ -1822,12 +1823,12 @@
     const earPrefix = state.config.earMode === "separate" ? `${EAR_SHORT[channel]} · ` : "";
     if (notHeard) {
       setFeedback(
-        `${earPrefix}${formatFreq(freq)}: Maximalpegel erreicht (${formatDb(dbValue)}) – als nicht gehört gewertet.`,
+        `${earPrefix}${formatFreq(freq)}: Maximum level reached (${formatDb(dbValue)}) — recorded as not heard.`,
         "warn"
       );
     } else {
       setFeedback(
-        `${earPrefix}${formatFreq(freq)}: Erkannt bei ${formatDb(dbValue)}`,
+        `${earPrefix}${formatFreq(freq)}: Detected at ${formatDb(dbValue)}`,
         "ok"
       );
     }
@@ -1846,7 +1847,7 @@
         clearTimeout(runner.delayTimer);
         runner.delayTimer = null;
       }
-      setFeedback("Zu früh geklickt – der Ton hatte noch nicht begonnen. Versuch startet neu.", "warn");
+      setFeedback("Clicked too early — the tone had not started yet. Restarting trial.", "warn");
       launchNextTrial();
       return;
     }
@@ -1879,7 +1880,7 @@
     renderPersonSidebar();
 
     const earPrefix = state.config.earMode === "separate" ? `${EAR_SHORT[channel]} · ` : "";
-    setFeedback(`${earPrefix}${formatFreq(freq)} übersprungen.`, "warn");
+    setFeedback(`${earPrefix}${formatFreq(freq)} skipped.`, "warn");
 
     if (runner.queue.length === 0) {
       stopRunner();
@@ -1896,15 +1897,15 @@
   els.btnPause.addEventListener("click", () => {
     stopRunner();
     runner.phase = "paused";
-    setFeedback("Messung pausiert.", "");
+    setFeedback("Measurement paused.", "");
     updateStageUI();
   });
 
   els.btnRestartPerson.addEventListener("click", () => {
     const person = state.persons[state.activePersonIndex];
     if (!person) return;
-    const scopeText = state.config.earMode === "separate" ? " (Links & Rechts)" : "";
-    if (!confirm(`Alle Messwerte von „${person.name}“${scopeText} löschen und neu messen?`)) return;
+    const scopeText = state.config.earMode === "separate" ? " (Left & Right)" : "";
+    if (!confirm(`Clear all measurements for “${person.name}”${scopeText} and remeasure?`)) return;
     stopRunner();
     normalizePersonMeasurements(person);
     getActiveChannels().forEach((ch) => {
@@ -1967,13 +1968,13 @@
         <span class="color-dot" style="background:${color}"></span>
         <span>${escapeHtml(label)} — ${formatFreq(freq)}</span>
       </div>
-      <div class="tooltip-row"><span>Mittelwert:</span><strong>${formatDb(stats.mean)}</strong></div>
+      <div class="tooltip-row"><span>Mean:</span><strong>${formatDb(stats.mean)}</strong></div>
       <div class="tooltip-row"><span>Median (Q2):</span><strong>${formatDb(stats.median)}</strong></div>
-      <div class="tooltip-row"><span>Q1 – Q3 (IQR):</span><strong>${formatDb(stats.q1)} bis ${formatDb(stats.q3)}</strong></div>
-      <div class="tooltip-row"><span>Min – Max:</span><strong>${formatDb(stats.min)} bis ${formatDb(stats.max)}</strong></div>
-      <div class="tooltip-row"><span>Std.-Abw.:</span><strong>± ${stats.std.toFixed(1).replace(".", ",")} dB</strong></div>
-      ${notHeardCount > 0 ? `<div class="tooltip-row"><span>Nicht gehört:</span><strong>${notHeardCount}×</strong></div>` : ""}
-      <div class="tooltip-values">Messungen (${stats.n}): ${rawVals}</div>
+      <div class="tooltip-row"><span>Q1 – Q3 (IQR):</span><strong>${formatDb(stats.q1)} to ${formatDb(stats.q3)}</strong></div>
+      <div class="tooltip-row"><span>Min – Max:</span><strong>${formatDb(stats.min)} to ${formatDb(stats.max)}</strong></div>
+      <div class="tooltip-row"><span>Std. Dev.:</span><strong>± ${stats.std.toFixed(1)} dB</strong></div>
+      ${notHeardCount > 0 ? `<div class="tooltip-row"><span>Not heard:</span><strong>${notHeardCount}×</strong></div>` : ""}
+      <div class="tooltip-values">Trials (${stats.n}): ${rawVals}</div>
     `;
 
     els.tooltip.classList.remove("hidden");
@@ -2065,7 +2066,7 @@
         const isDual = visibleChannels.length === 2;
         return {
           label: isSeparate ? `${person.name} (${EAR_SHORT[ch]})` : person.name,
-          legendLabel: isSeparate ? EAR_LABELS[ch] : "Mittelwert-Verlauf",
+          legendLabel: isSeparate ? EAR_LABELS[ch] : "Mean Curve",
           color: isDual ? EAR_COLORS[ch] : (isSeparate ? EAR_COLORS[ch] : person.color),
           dashed: isDual && ch === "right",
           getTrials: (freq) => getTrials(person, freq, ch)
@@ -2095,14 +2096,14 @@
           <span class="color-dot" style="background:${person.color}"></span>
           ${escapeHtml(person.name)}
         </h3>
-        <p class="hint">Boxplot pro Frequenz mit verbundenem Mittelwert-Verlauf (${done}/${target} Messungen)</p>
+        <p class="hint">Boxplot per frequency with connected mean curve (${done}/${target} trials)</p>
         ${earLegendHtml}
       `;
 
       const dlBtn = document.createElement("button");
       dlBtn.type = "button";
       dlBtn.className = "btn btn-ghost btn-sm";
-      dlBtn.textContent = "SVG speichern";
+      dlBtn.textContent = "Save SVG";
 
       header.append(titleWrap, dlBtn);
 
@@ -2121,7 +2122,7 @@
 
       dlBtn.addEventListener("click", () => {
         const slug = person.name.toLowerCase().replace(/[^a-z0-9]+/gi, "_");
-        downloadSvg(svg, `hoervergleich_boxplot_${slug}.svg`);
+        downloadSvg(svg, `hearing_comparison_boxplot_${slug}.svg`);
       });
     });
 
@@ -2177,7 +2178,7 @@
       if (isSeparate) {
         const leftMean = computeChannelOverallMean(person, "left");
         const rightMean = computeChannelOverallMean(person, "right");
-        lrLine = `<span>Links: <strong>${leftMean !== null ? formatDb(leftMean) : "—"}</strong> · Rechts: <strong>${rightMean !== null ? formatDb(rightMean) : "—"}</strong></span>`;
+        lrLine = `<span>Left: <strong>${leftMean !== null ? formatDb(leftMean) : "—"}</strong> · Right: <strong>${rightMean !== null ? formatDb(rightMean) : "—"}</strong></span>`;
       }
 
       const card = document.createElement("div");
@@ -2194,10 +2195,10 @@
         </div>
         <div class="summary-kpi">${overallMean !== null ? formatDb(overallMean) : "—"}</div>
         <div class="summary-meta">
-          <span>Ø Hörschwelle über alle Frequenzen</span>
+          <span>Avg. threshold across all frequencies</span>
           ${lrLine}
-          <span>Empfindlichste Frequenz: <strong>${bestFreq ? formatFreq(bestFreq) + " (" + formatDb(bestDb) + ")" : "—"}</strong></span>
-          <span>Höchste gehörte Frequenz: <strong>${highestHeardFreq ? formatFreq(highestHeardFreq) : "—"}</strong></span>
+          <span>Most sensitive frequency: <strong>${bestFreq ? formatFreq(bestFreq) + " (" + formatDb(bestDb) + ")" : "—"}</strong></span>
+          <span>Highest heard frequency: <strong>${highestHeardFreq ? formatFreq(highestHeardFreq) : "—"}</strong></span>
         </div>
       `;
       els.summaryCards.appendChild(card);
@@ -2222,7 +2223,7 @@
     });
 
     if (!rows.length) {
-      els.resultsTableContainer.innerHTML = "<p class='hint'>Keine Daten.</p>";
+      els.resultsTableContainer.innerHTML = "<p class='hint'>No data.</p>";
       return;
     }
 
@@ -2231,14 +2232,14 @@
         <thead>
           <tr>
             <th>Person</th>
-            <th>Ohr</th>
-            <th>Frequenz</th>
-            <th>Messungen (n)</th>
-            <th>Mittelwert</th>
+            <th>Ear</th>
+            <th>Frequency</th>
+            <th>Trials (n)</th>
+            <th>Mean</th>
             <th>Median</th>
             <th>Q1 – Q3</th>
             <th>Min – Max</th>
-            <th>Std.-Abw.</th>
+            <th>Std. Dev.</th>
           </tr>
         </thead>
         <tbody>
@@ -2256,9 +2257,9 @@
               <td>${stats.n}</td>
               <td><strong>${formatDb(stats.mean)}</strong></td>
               <td>${formatDb(stats.median)}</td>
-              <td>${formatDb(stats.q1)} bis ${formatDb(stats.q3)}</td>
-              <td>${formatDb(stats.min)} bis ${formatDb(stats.max)}</td>
-              <td>± ${stats.std.toFixed(1).replace(".", ",")} dB</td>
+              <td>${formatDb(stats.q1)} to ${formatDb(stats.q3)}</td>
+              <td>${formatDb(stats.min)} to ${formatDb(stats.max)}</td>
+              <td>± ${stats.std.toFixed(1)} dB</td>
             </tr>`
                 : `
             <tr>
@@ -2268,7 +2269,7 @@
               </td>
               <td>${EAR_SHORT[channel]}</td>
               <td>${formatFreq(freq)}</td>
-              <td colspan="6" class="muted">Übersprungen</td>
+              <td colspan="6" class="muted">Skipped</td>
             </tr>`
             )
             .join("")}
@@ -2308,7 +2309,7 @@
   });
 
   els.btnDownloadComparisonSvg.addEventListener("click", () => {
-    downloadSvg(lastComparisonSvg, "hoervergleich_vergleich.svg");
+    downloadSvg(lastComparisonSvg, "hearing_comparison_chart.svg");
   });
 
   // ==================== EXPORT / IMPORT ====================
@@ -2319,14 +2320,14 @@
     };
     downloadBlob(
       JSON.stringify(payload, null, 2),
-      "hoervergleich_daten.json",
+      "hearing_comparison_data.json",
       "application/json"
     );
   });
 
   els.btnExportCsv.addEventListener("click", () => {
-    const header = ["Person", "Ohr", "Frequenz_Hz", "Messung_Nr", "Hoerschwelle_dBFS", "Nicht_Gehoert", "Mittelwert_dBFS"];
-    const lines = [header.join(";")];
+    const header = ["Person", "Ear", "Frequency_Hz", "Trial_No", "Threshold_dBFS", "Not_Heard", "Mean_dBFS"];
+    const lines = [header.join(",")];
     const channels = getActiveChannels();
 
     state.persons.forEach((person) => {
@@ -2338,7 +2339,7 @@
           const meanStr = stats ? stats.mean.toFixed(2) : "";
           trials.forEach((t, idx) => {
             const db = typeof t === "number" ? t : t.db;
-            const nh = typeof t === "object" && t.notHeard ? "ja" : "nein";
+            const nh = typeof t === "object" && t.notHeard ? "yes" : "no";
             lines.push([
               `"${person.name.replace(/"/g, '""')}"`,
               EAR_SHORT[ch],
@@ -2347,13 +2348,13 @@
               db.toFixed(1),
               nh,
               meanStr
-            ].join(";"));
+            ].join(","));
           });
         });
       });
     });
 
-    downloadBlob("\uFEFF" + lines.join("\n"), "hoervergleich_daten.csv", "text/csv;charset=utf-8");
+    downloadBlob("\uFEFF" + lines.join("\n"), "hearing_comparison_data.csv", "text/csv;charset=utf-8");
   });
 
   els.btnImportJson.addEventListener("click", () => els.fileImportJson.click());
@@ -2365,7 +2366,7 @@
       try {
         const parsed = JSON.parse(String(reader.result));
         if (!parsed.config || !Array.isArray(parsed.persons) || !Array.isArray(parsed.frequencies)) {
-          throw new Error("Ungültiges Dateiformat.");
+          throw new Error("Invalid file format.");
         }
         if (parsed.config.earMode !== "separate") {
           parsed.config.earMode = "both";
@@ -2380,7 +2381,7 @@
         saveState();
         switchView("results");
       } catch (err) {
-        alert("Import fehlgeschlagen: " + err.message);
+        alert("Import failed: " + err.message);
       } finally {
         els.fileImportJson.value = "";
       }

@@ -62,7 +62,7 @@
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) {
-          throw new Error("Web Audio API wird von diesem Browser nicht unterstützt.");
+          throw new Error("Web Audio API is not supported by this browser.");
         }
         this.ctx = new AudioCtx();
       }
