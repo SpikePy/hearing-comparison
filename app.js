@@ -292,6 +292,7 @@
     personCount: document.getElementById("input-person-count"),
     personList: document.getElementById("person-list"),
     rampSpeed: document.getElementById("input-ramp-speed"),
+    rampSpeedReadout: document.getElementById("ramp-speed-readout"),
     earMode: document.getElementById("input-ear-mode"),
     orderMode: document.getElementById("input-order-mode"),
     previewTone: document.getElementById("input-preview-tone"),
@@ -482,7 +483,8 @@
 
   function syncConfigFromInputs(redistributeFrequencies) {
     const personCount = Math.max(1, Math.min(10, parseInt(els.personCount.value, 10) || 1));
-    const rampSpeed = Number(els.rampSpeed.value) || 6;
+    const rampSpeed = Math.max(1, Math.min(20, Number(els.rampSpeed.value) || 6));
+    updateRampSpeedReadout(rampSpeed);
     const earMode = els.earMode.value === "separate" ? "separate" : "both";
     const orderMode = els.orderMode.value === "ascending" ? "ascending" : "shuffled";
     const previewTone = Boolean(els.previewTone.checked);
@@ -554,9 +556,16 @@
     }
   }
 
+  function updateRampSpeedReadout(speed) {
+    if (!els.rampSpeedReadout) return;
+    const val = Math.max(1, Math.min(20, Number(speed) || 6));
+    els.rampSpeedReadout.textContent = `${val.toFixed(1).replace(".", ",")} dB/s`;
+  }
+
   function renderSetup() {
     els.personCount.value = state.config.personCount;
     els.rampSpeed.value = String(state.config.rampSpeed);
+    updateRampSpeedReadout(state.config.rampSpeed);
     els.earMode.value = state.config.earMode || "both";
     els.orderMode.value = state.config.orderMode;
     els.previewTone.checked = state.config.previewTone !== false;
@@ -1185,6 +1194,13 @@
     els.previewTone
   ].forEach((input) => {
     input.addEventListener("change", () => syncConfigFromInputs(false));
+  });
+
+  els.rampSpeed.addEventListener("input", () => {
+    const val = Math.max(1, Math.min(20, Number(els.rampSpeed.value) || 6));
+    state.config.rampSpeed = val;
+    updateRampSpeedReadout(val);
+    renderFreqChipsAndDuration();
   });
 
   els.btnFreqDec.addEventListener("click", () => setFreqCountGraphical(state.config.freqCount - 1));

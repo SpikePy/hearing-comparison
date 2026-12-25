@@ -441,6 +441,34 @@ select:focus {
   justify-content: center;
 }
 
+.slider-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.slider-val-badge {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #93c5fd;
+  font-variant-numeric: tabular-nums;
+}
+
+.config-range {
+  width: 100%;
+  accent-color: var(--primary);
+  cursor: pointer;
+  margin: 4px 0 2px 0;
+}
+
+.range-scale-hints {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
 /* Interactive Frequency Diagram Card */
 .freq-diagram-card {
   background: var(--bg);
