@@ -312,6 +312,10 @@ select:focus {
   gap: 5px;
 }
 
+.form-group-full {
+  grid-column: 1 / -1;
+}
+
 .form-group label {
   font-size: 0.85rem;
   font-weight: 600;
@@ -382,8 +386,52 @@ select:focus {
   align-items: center;
   gap: 8px;
   font-size: 0.84rem;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
   flex-wrap: wrap;
+}
+
+.freq-band-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.freq-band-hint {
+  margin: 0 0 10px 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.freq-band-container {
+  width: 100%;
+  user-select: none;
+  touch-action: none;
+  margin-bottom: 10px;
+}
+
+.freq-band-container svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.freq-handle {
+  cursor: ew-resize;
+  transition: r 0.1s;
+}
+
+.freq-handle.dragging {
+  filter: drop-shadow(0 0 6px rgba(79, 140, 255, 0.85));
+}
+
+.freq-preview-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.btn-xs {
+  padding: 4px 9px;
+  font-size: 0.76rem;
 }
 
 .freq-chips {
@@ -732,6 +780,17 @@ select:focus {
   border: 2px solid var(--primary);
   opacity: 0;
   transform: scale(0.55);
+}
+
+.sound-visualizer.preview .wave-core {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: rgba(79, 140, 255, 0.16);
+}
+
+.sound-visualizer.preview .wave-ring {
+  border-color: var(--primary);
+  animation: pulse-ring 1.1s infinite ease-out;
 }
 
 .sound-visualizer.waiting .wave-core {

@@ -142,14 +142,32 @@
                 <option value="ascending">Aufsteigend nach Frequenz</option>
               </select>
             </div>
+
+            <div class="form-group form-group-full">
+              <label class="toggle-label">
+                <input type="checkbox" id="input-preview-tone" checked />
+                <span>Vor jeder Messung Ton kurz laut vorspielen (Orientierungston)</span>
+              </label>
+            </div>
           </div>
 
           <div class="freq-preview-box">
             <div class="freq-preview-header">
-              <span>Generierte Frequenzen (<span id="preview-freq-total">8</span>):</span>
+              <span>Interaktives Frequenzband (<span id="preview-freq-total">8</span> Messpunkte)</span>
+              <div class="freq-band-actions">
+                <button type="button" class="btn btn-ghost btn-xs" id="btn-distribute-freqs" title="Messpunkte gleichmäßig über den Bereich verteilen">
+                  Gleichmäßig verteilen
+                </button>
+              </div>
+            </div>
+            <p class="freq-band-hint">
+              Ziehe Punkte mit der Maus, um Frequenzen anzupassen · Klick ins Band fügt einen Punkt hinzu · Doppelklick auf einen Punkt entfernt ihn.
+            </p>
+            <div id="freq-band-container" class="freq-band-container"></div>
+            <div class="freq-preview-footer">
+              <div id="freq-chips" class="freq-chips"></div>
               <span id="preview-duration-est" class="muted"></span>
             </div>
-            <div id="freq-chips" class="freq-chips"></div>
           </div>
         </div>
       </div>

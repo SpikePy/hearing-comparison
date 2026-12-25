@@ -162,6 +162,43 @@
     }
 
     /**
+     * Play a short, clearly audible preview tone (~450ms at -24 dBFS) before a trial
+     * so the listener knows what pitch and ear to listen for.
+     */
+    playPreviewTone(frequencyHz, channel, onEnd) {
+      this.stop();
+      const ctx = this.ensureContext();
+      const now = ctx.currentTime;
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(frequencyHz, now);
+
+      const targetGain = dbToGain(-24);
+      gain.gain.setValueAtTime(0.00001, now);
+      gain.gain.linearRampToValueAtTime(targetGain, now + 0.03);
+      gain.gain.setValueAtTime(targetGain, now + 0.40);
+      gain.gain.linearRampToValueAtTime(0.00001, now + 0.46);
+
+      osc.connect(gain);
+      connectToChannel(ctx, gain, channel || "both");
+      osc.start(now);
+      osc.stop(now + 0.48);
+
+      this.osc = osc;
+      this.gainNode = gain;
+      this.isPlaying = true;
+
+      this._scheduleTimeout(() => {
+        this.isPlaying = false;
+        this.osc = null;
+        this.gainNode = null;
+        if (typeof onEnd === "function") onEnd();
+      }, 500);
+    }
+
+    /**
      * Start a pure tone at `frequencyHz` ramping smoothly from MIN_DB to MAX_DB.
      * `channel` may be "both", "left", or "right".
      */

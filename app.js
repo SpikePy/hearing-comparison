@@ -63,13 +63,14 @@
     }
   }
 
-  function saveStoredPrefs(config, viewPrefs) {
+  function saveStoredPrefs(config, viewPrefs, frequencies) {
     try {
       localStorage.setItem(
         PREFS_STORAGE_KEY,
         JSON.stringify({
           config,
           viewPrefs,
+          frequencies: Array.isArray(frequencies) ? frequencies : undefined,
           updatedAt: new Date().toISOString()
         })
       );
@@ -107,10 +108,15 @@
       maxFreq: 16000,
       rampSpeed: 6,
       earMode: "both", // "both" | "separate"
-      orderMode: "shuffled"
+      orderMode: "shuffled",
+      previewTone: true
     };
     const config = stored && stored.config ? Object.assign({}, baseConfig, stored.config) : baseConfig;
-    const frequencies = generateFrequencies(config.minFreq, config.maxFreq, config.freqCount);
+    const frequencies =
+      stored && Array.isArray(stored.frequencies) && stored.frequencies.length >= 2
+        ? [...stored.frequencies]
+        : generateFrequencies(config.minFreq, config.maxFreq, config.freqCount);
+    config.freqCount = frequencies.length;
     const persons = [];
     for (let i = 0; i < config.personCount; i++) {
       persons.push(createPerson(i, `Person ${i + 1}`));
@@ -201,6 +207,14 @@
     person.measurements[ch][freqKey].push(entry);
   }
 
+  function roundFrequency(raw) {
+    const clamped = Math.max(20, Math.min(20000, raw));
+    if (clamped < 100) return Math.round(clamped / 5) * 5;
+    if (clamped < 1000) return Math.round(clamped / 10) * 10;
+    if (clamped < 5000) return Math.round(clamped / 50) * 50;
+    return Math.round(clamped / 100) * 100;
+  }
+
   function generateFrequencies(minHz, maxHz, count) {
     const min = Math.max(20, Math.min(20000, Number(minHz) || 100));
     const max = Math.max(min + 20, Math.min(20000, Number(maxHz) || 16000));
@@ -213,12 +227,7 @@
     for (let i = 0; i < n; i++) {
       const ratio = n === 1 ? 0 : i / (n - 1);
       const raw = Math.pow(10, logMin + ratio * (logMax - logMin));
-      let rounded;
-      if (raw < 100) rounded = Math.round(raw / 5) * 5;
-      else if (raw < 1000) rounded = Math.round(raw / 10) * 10;
-      else if (raw < 5000) rounded = Math.round(raw / 50) * 50;
-      else rounded = Math.round(raw / 100) * 100;
-      freqs.push(rounded);
+      freqs.push(roundFrequency(raw));
     }
 
     return Array.from(new Set(freqs)).sort((a, b) => a - b);
@@ -234,6 +243,9 @@
       }
       if (parsed.config.earMode !== "separate") {
         parsed.config.earMode = "both";
+      }
+      if (typeof parsed.config.previewTone !== "boolean") {
+        parsed.config.previewTone = true;
       }
       parsed.persons.forEach(normalizePersonMeasurements);
       return parsed;
@@ -286,9 +298,12 @@
     rampSpeed: document.getElementById("input-ramp-speed"),
     earMode: document.getElementById("input-ear-mode"),
     orderMode: document.getElementById("input-order-mode"),
+    previewTone: document.getElementById("input-preview-tone"),
     previewFreqTotal: document.getElementById("preview-freq-total"),
     previewDurationEst: document.getElementById("preview-duration-est"),
     freqChips: document.getElementById("freq-chips"),
+    freqBandContainer: document.getElementById("freq-band-container"),
+    btnDistributeFreqs: document.getElementById("btn-distribute-freqs"),
     prefsSavedIndicator: document.getElementById("prefs-saved-indicator"),
     selectPreset: document.getElementById("select-preset"),
     btnSavePreset: document.getElementById("btn-save-preset"),
@@ -421,13 +436,18 @@
     els.btnDeletePreset.classList.toggle("hidden", !els.selectPreset.value);
   }
 
-  function applyConfigObject(newCfg) {
+  function applyConfigObject(newCfg, customFrequencies) {
     state.config = Object.assign({}, state.config, newCfg);
-    state.frequencies = generateFrequencies(
-      state.config.minFreq,
-      state.config.maxFreq,
-      state.config.freqCount
-    );
+    if (Array.isArray(customFrequencies) && customFrequencies.length >= 2) {
+      state.frequencies = [...customFrequencies].sort((a, b) => a - b);
+      state.config.freqCount = state.frequencies.length;
+    } else {
+      state.frequencies = generateFrequencies(
+        state.config.minFreq,
+        state.config.maxFreq,
+        state.config.freqCount
+      );
+    }
     while (state.persons.length < state.config.personCount) {
       state.persons.push(createPerson(state.persons.length));
     }
@@ -438,11 +458,11 @@
       state.activePersonIndex = 0;
     }
     saveState();
-    saveStoredPrefs(state.config, viewPrefs);
+    saveStoredPrefs(state.config, viewPrefs, state.frequencies);
     renderSetup();
   }
 
-  function syncConfigFromInputs() {
+  function syncConfigFromInputs(redistributeFrequencies) {
     const personCount = Math.max(1, Math.min(10, parseInt(els.personCount.value, 10) || 1));
     const freqCount = Math.max(2, Math.min(20, parseInt(els.freqCount.value, 10) || 8));
     const trialsPerFreq = Math.max(1, Math.min(15, parseInt(els.trialsPerFreq.value, 10) || 5));
@@ -451,6 +471,13 @@
     const rampSpeed = Number(els.rampSpeed.value) || 6;
     const earMode = els.earMode.value === "separate" ? "separate" : "both";
     const orderMode = els.orderMode.value === "ascending" ? "ascending" : "shuffled";
+    const previewTone = Boolean(els.previewTone.checked);
+
+    const rangeOrCountChanged =
+      redistributeFrequencies === true ||
+      freqCount !== state.config.freqCount ||
+      minFreq !== state.config.minFreq ||
+      maxFreq !== state.config.maxFreq;
 
     state.config = {
       personCount,
@@ -460,9 +487,15 @@
       maxFreq,
       rampSpeed,
       earMode,
-      orderMode
+      orderMode,
+      previewTone
     };
-    state.frequencies = generateFrequencies(minFreq, maxFreq, freqCount);
+
+    if (rangeOrCountChanged) {
+      state.frequencies = generateFrequencies(minFreq, maxFreq, freqCount);
+      state.config.freqCount = state.frequencies.length;
+      els.freqCount.value = state.config.freqCount;
+    }
 
     while (state.persons.length < personCount) {
       state.persons.push(createPerson(state.persons.length));
@@ -475,7 +508,7 @@
     }
 
     saveState();
-    saveStoredPrefs(state.config, viewPrefs);
+    saveStoredPrefs(state.config, viewPrefs, state.frequencies);
     renderSetupListsAndPreview();
   }
 
@@ -488,8 +521,279 @@
     els.rampSpeed.value = String(state.config.rampSpeed);
     els.earMode.value = state.config.earMode || "both";
     els.orderMode.value = state.config.orderMode;
+    els.previewTone.checked = state.config.previewTone !== false;
     renderPresetSelector();
     renderSetupListsAndPreview();
+  }
+
+  // ==================== INTERACTIVE FREQUENCY BAND EDITOR ====================
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const BAND_TICKS = [20, 50, 100, 200, 500, 1000, 2000, 4000, 8000, 12000, 16000, 20000];
+
+  function svgEl(tag, attrs, parent) {
+    const node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+      }
+    }
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  /**
+   * Approximate human hearing sensitivity contour (0..1) for visual frequency curve placement.
+   * Peaks gently around 2–4 kHz and rolls off toward sub-bass and ultra-highs.
+   */
+  function hearingContourValue(freq) {
+    const logF = Math.log10(Math.max(20, Math.min(20000, freq)));
+    // Peak near log10(3000) ≈ 3.48
+    const dist = logF - 3.45;
+    const bell = Math.exp(-(dist * dist) / 1.35);
+    return 0.16 + 0.74 * bell;
+  }
+
+  let activeDragIdx = -1;
+
+  function renderInteractiveFrequencyBand() {
+    const container = els.freqBandContainer;
+    if (!container) return;
+
+    const width = 620;
+    const height = 136;
+    const pad = { left: 28, right: 28, top: 30, bottom: 28 };
+    const plotW = width - pad.left - pad.right;
+    const plotH = height - pad.top - pad.bottom;
+
+    const minF = Math.max(20, state.config.minFreq);
+    const maxF = Math.max(minF + 100, state.config.maxFreq);
+    const logMin = Math.log10(minF);
+    const logMax = Math.log10(maxF);
+    const logSpan = logMax - logMin || 1;
+
+    const freqToX = (f) => {
+      const clamped = Math.max(minF, Math.min(maxF, f));
+      return pad.left + ((Math.log10(clamped) - logMin) / logSpan) * plotW;
+    };
+    const xToFreq = (x) => {
+      const t = Math.max(0, Math.min(1, (x - pad.left) / plotW));
+      return roundFrequency(Math.pow(10, logMin + t * logSpan));
+    };
+    const freqToY = (f) => {
+      const v = hearingContourValue(f);
+      return pad.top + (1 - v) * plotH;
+    };
+
+    container.innerHTML = "";
+    const svg = svgEl("svg", {
+      viewBox: `0 0 ${width} ${height}`,
+      role: "group",
+      "aria-label": "Interaktives Frequenzband zur Auswahl der Messfrequenzen"
+    }, container);
+
+    // Gradient definition
+    const defs = svgEl("defs", null, svg);
+    const grad = svgEl("linearGradient", { id: "freqBandFill", x1: "0", y1: "0", x2: "0", y2: "1" }, defs);
+    svgEl("stop", { offset: "0%", "stop-color": "#4f8cff", "stop-opacity": "0.35" }, grad);
+    svgEl("stop", { offset: "100%", "stop-color": "#4f8cff", "stop-opacity": "0.02" }, grad);
+
+    // Plot background
+    const bgRect = svgEl("rect", {
+      x: pad.left,
+      y: pad.top,
+      width: plotW,
+      height: plotH,
+      fill: "#12151e",
+      stroke: "#2a3042",
+      "stroke-width": 1,
+      rx: 8,
+      style: "cursor: copy;"
+    }, svg);
+
+    // Gridlines & tick labels
+    const ticks = Array.from(
+      new Set([minF, maxF, ...BAND_TICKS.filter((t) => t > minF && t < maxF)])
+    ).sort((a, b) => a - b);
+
+    let lastLabelX = -Infinity;
+    ticks.forEach((t) => {
+      const x = freqToX(t);
+      svgEl("line", {
+        x1: x,
+        x2: x,
+        y1: pad.top,
+        y2: pad.top + plotH,
+        stroke: "#212738",
+        "stroke-width": 1
+      }, svg);
+
+      if (x - lastLabelX >= 36 || t === maxF) {
+        const lbl = svgEl("text", {
+          x,
+          y: pad.top + plotH + 17,
+          "text-anchor": "middle",
+          fill: "#9aa4b8",
+          "font-size": 10
+        }, svg);
+        lbl.textContent = formatFreq(t);
+        lastLabelX = x;
+      }
+    });
+
+    // Hearing sensitivity curve backdrop
+    const samples = 60;
+    const curvePts = [];
+    for (let i = 0; i <= samples; i++) {
+      const f = Math.pow(10, logMin + (i / samples) * logSpan);
+      curvePts.push({ x: freqToX(f), y: freqToY(f) });
+    }
+    const lineD = curvePts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+    const areaD = `${lineD} L ${(pad.left + plotW).toFixed(1)} ${(pad.top + plotH).toFixed(1)} L ${pad.left.toFixed(1)} ${(pad.top + plotH).toFixed(1)} Z`;
+
+    svgEl("path", { d: areaD, fill: "url(#freqBandFill)", "pointer-events": "none" }, svg);
+    svgEl("path", {
+      d: lineD,
+      fill: "none",
+      stroke: "#4f8cff",
+      "stroke-width": 2,
+      "stroke-opacity": 0.75,
+      "pointer-events": "none"
+    }, svg);
+
+    // Click on empty band to add a new measurement point
+    bgRect.addEventListener("click", (ev) => {
+      if (state.frequencies.length >= 20) return;
+      const rect = svg.getBoundingClientRect();
+      const svgX = ((ev.clientX - rect.left) / rect.width) * width;
+      const newFreq = xToFreq(svgX);
+      if (state.frequencies.includes(newFreq)) return;
+      state.frequencies = [...state.frequencies, newFreq].sort((a, b) => a - b);
+      state.config.freqCount = state.frequencies.length;
+      els.freqCount.value = state.config.freqCount;
+      saveState();
+      saveStoredPrefs(state.config, viewPrefs, state.frequencies);
+      renderSetupListsAndPreview();
+    });
+
+    // Vertical drop-lines & draggable handles for each measurement frequency
+    const handleLayer = svgEl("g", null, svg);
+    state.frequencies.forEach((freq, idx) => {
+      const cx = freqToX(freq);
+      const cy = freqToY(freq);
+      const isDragging = idx === activeDragIdx;
+
+      svgEl("line", {
+        x1: cx,
+        x2: cx,
+        y1: cy,
+        y2: pad.top + plotH,
+        stroke: isDragging ? "#93c5fd" : "#4f8cff",
+        "stroke-width": isDragging ? 2 : 1.2,
+        "stroke-dasharray": "2 2",
+        "stroke-opacity": isDragging ? 0.95 : 0.55,
+        "pointer-events": "none"
+      }, handleLayer);
+
+      // Value label above active dragged handle (or subtle compact label)
+      if (isDragging) {
+        const badge = svgEl("text", {
+          x: cx,
+          y: Math.max(15, cy - 14),
+          "text-anchor": "middle",
+          fill: "#ffffff",
+          "font-size": 11,
+          "font-weight": 700,
+          "pointer-events": "none"
+        }, handleLayer);
+        badge.textContent = formatFreq(freq);
+      }
+
+      const circle = svgEl("circle", {
+        cx,
+        cy,
+        r: isDragging ? 8.5 : 7,
+        fill: isDragging ? "#ffffff" : "#4f8cff",
+        stroke: isDragging ? "#4f8cff" : "#eef1f7",
+        "stroke-width": isDragging ? 3 : 2,
+        class: "freq-handle" + (isDragging ? " dragging" : "")
+      }, handleLayer);
+
+      const title = svgEl("title", null, circle);
+      title.textContent = `${formatFreq(freq)} — Ziehen zum Verschieben, Doppelklick zum Entfernen`;
+
+      // Drag with Pointer Events (works with mouse & touch)
+      circle.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        activeDragIdx = idx;
+
+        const onMove = (moveEv) => {
+          const rect = svg.getBoundingClientRect();
+          const svgX = ((moveEv.clientX - rect.left) / rect.width) * width;
+          const nextFreq = Math.max(minF, Math.min(maxF, xToFreq(svgX)));
+          if (state.frequencies[activeDragIdx] !== nextFreq) {
+            state.frequencies[activeDragIdx] = nextFreq;
+            renderInteractiveFrequencyBand();
+            renderFreqChipsAndDuration();
+          }
+        };
+
+        const onUp = () => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          activeDragIdx = -1;
+          state.frequencies = Array.from(new Set(state.frequencies)).sort((a, b) => a - b);
+          if (state.frequencies.length < 2) {
+            state.frequencies = generateFrequencies(minF, maxF, 2);
+          }
+          state.config.freqCount = state.frequencies.length;
+          els.freqCount.value = state.config.freqCount;
+          saveState();
+          saveStoredPrefs(state.config, viewPrefs, state.frequencies);
+          renderSetupListsAndPreview();
+        };
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+        renderInteractiveFrequencyBand();
+      });
+
+      // Double-click removes point (if > 2 remain)
+      circle.addEventListener("dblclick", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (state.frequencies.length <= 2) return;
+        state.frequencies.splice(idx, 1);
+        state.config.freqCount = state.frequencies.length;
+        els.freqCount.value = state.config.freqCount;
+        saveState();
+        saveStoredPrefs(state.config, viewPrefs, state.frequencies);
+        renderSetupListsAndPreview();
+      });
+    });
+  }
+
+  function renderFreqChipsAndDuration() {
+    els.previewFreqTotal.textContent = String(state.frequencies.length);
+    els.freqChips.innerHTML = "";
+    [...state.frequencies].sort((a, b) => a - b).forEach((freq) => {
+      const chip = document.createElement("span");
+      chip.className = "freq-chip";
+      chip.textContent = formatFreq(freq);
+      els.freqChips.appendChild(chip);
+    });
+
+    const target = getTotalTrialsTarget();
+    const previewExtra = state.config.previewTone !== false ? 0.6 : 0;
+    const avgSecPerTrial = 1.2 + previewExtra + (32 / state.config.rampSpeed);
+    const totalSec = Math.round(target * avgSecPerTrial);
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    const earNote = state.config.earMode === "separate" ? " (Links + Rechts)" : "";
+    els.previewDurationEst.textContent =
+      `ca. ${mins > 0 ? mins + " Min. " : ""}${secs} Sek. pro Person (${target} Messungen${earNote})`;
   }
 
   function renderSetupListsAndPreview() {
@@ -523,22 +827,8 @@
       els.personList.appendChild(row);
     });
 
-    els.previewFreqTotal.textContent = String(state.frequencies.length);
-    els.freqChips.innerHTML = "";
-    state.frequencies.forEach((freq) => {
-      const chip = document.createElement("span");
-      chip.className = "freq-chip";
-      chip.textContent = formatFreq(freq);
-      els.freqChips.appendChild(chip);
-    });
-
-    const avgSecPerTrial = 1.2 + (32 / state.config.rampSpeed);
-    const totalSec = Math.round(target * avgSecPerTrial);
-    const mins = Math.floor(totalSec / 60);
-    const secs = totalSec % 60;
-    const earNote = state.config.earMode === "separate" ? " (Links + Rechts)" : "";
-    els.previewDurationEst.textContent =
-      `ca. ${mins > 0 ? mins + " Min. " : ""}${secs} Sek. pro Person (${target} Messungen${earNote})`;
+    renderInteractiveFrequencyBand();
+    renderFreqChipsAndDuration();
   }
 
   [
@@ -549,13 +839,19 @@
     els.maxFreq,
     els.rampSpeed,
     els.earMode,
-    els.orderMode
+    els.orderMode,
+    els.previewTone
   ].forEach((input) => {
-    input.addEventListener("change", syncConfigFromInputs);
+    input.addEventListener("change", () => syncConfigFromInputs(false));
+  });
+
+  els.btnDistributeFreqs.addEventListener("click", () => {
+    syncConfigFromInputs(true);
+    flashSavedIndicator("✓ Gleichmäßig verteilt");
   });
 
   els.btnSavePreset.addEventListener("click", () => {
-    syncConfigFromInputs();
+    syncConfigFromInputs(false);
     const defaultName = `Setup ${presets.length + 1}`;
     const name = prompt("Name für diese Voreinstellung:", defaultName);
     if (!name || !name.trim()) return;
@@ -563,12 +859,14 @@
     const existing = presets.find((p) => p.name.toLowerCase() === cleanName.toLowerCase());
     if (existing) {
       existing.config = { ...state.config };
+      existing.frequencies = [...state.frequencies];
       existing.updatedAt = new Date().toISOString();
     } else {
       presets.push({
         id: "preset_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
         name: cleanName,
         config: { ...state.config },
+        frequencies: [...state.frequencies],
         updatedAt: new Date().toISOString()
       });
     }
@@ -588,7 +886,7 @@
     if (!id) return;
     const found = presets.find((p) => p.id === id);
     if (found && found.config) {
-      applyConfigObject(found.config);
+      applyConfigObject(found.config, found.frequencies);
       els.selectPreset.value = id;
       els.btnDeletePreset.classList.remove("hidden");
       flashSavedIndicator(`✓ „${found.name}“ geladen`);
@@ -641,7 +939,7 @@
   });
 
   els.btnStartSession.addEventListener("click", () => {
-    syncConfigFromInputs();
+    syncConfigFromInputs(false);
     switchView("test");
   });
 
@@ -843,7 +1141,7 @@
     els.stageProgressText.textContent = `${done} / ${target} Messungen`;
     els.stageProgressBar.style.width = pct.toFixed(1) + "%";
 
-    els.soundVisualizer.classList.remove("waiting", "playing");
+    els.soundVisualizer.classList.remove("preview", "waiting", "playing");
 
     if (done >= target && target > 0) {
       runner.phase = "done";
@@ -877,18 +1175,30 @@
       els.btnHear.classList.add("hidden");
       els.btnSkipFreq.classList.add("hidden");
       els.btnPause.classList.add("hidden");
-    } else if ((runner.phase === "waiting" || runner.phase === "playing") && runner.currentItem) {
+    } else if ((runner.phase === "preview" || runner.phase === "waiting" || runner.phase === "playing") && runner.currentItem) {
       const { freq, channel } = runner.currentItem;
       const completedForPair = getTrials(person, freq, channel).length;
       updateEarPill(channel);
       els.stageFreqLabel.textContent = formatFreq(freq);
       els.stageTrialLabel.textContent = `Messung ${completedForPair + 1} von ${state.config.trialsPerFreq}`;
-      els.stageInstruction.textContent =
-        runner.phase === "waiting"
-          ? `Gleich startet der nächste Ton (${EAR_LABELS[channel]}) – höre genau hin...`
-          : `Ton läuft (${EAR_LABELS[channel]}) und wird lauter – klicke sofort, sobald du ihn hörst!`;
 
-      els.soundVisualizer.classList.add(runner.phase === "waiting" ? "waiting" : "playing");
+      if (runner.phase === "preview") {
+        els.stageInstruction.textContent =
+          `Vorschau-Ton (${EAR_LABELS[channel]}): Merke dir diese Tonhöhe – gleich startet die leise Messung...`;
+        els.soundVisualizer.classList.add("preview");
+        els.btnHear.disabled = true;
+      } else if (runner.phase === "waiting") {
+        els.stageInstruction.textContent =
+          `Gleich startet die Messung (${EAR_LABELS[channel]}) – höre genau hin...`;
+        els.soundVisualizer.classList.add("waiting");
+        els.btnHear.disabled = false;
+      } else {
+        els.stageInstruction.textContent =
+          `Ton läuft (${EAR_LABELS[channel]}) und wird lauter – klicke sofort, sobald du ihn hörst!`;
+        els.soundVisualizer.classList.add("playing");
+        els.btnHear.disabled = false;
+      }
+
       els.btnStartResume.classList.add("hidden");
       els.btnHear.classList.remove("hidden");
       els.btnSkipFreq.classList.remove("hidden");
@@ -928,20 +1238,12 @@
     launchNextTrial();
   }
 
-  function launchNextTrial() {
-    if (!runner.queue.length) {
-      stopRunner();
-      setFeedback("Alle Messungen für diese Person abgeschlossen!", "ok");
-      renderPersonSidebar();
-      updateStageUI();
-      return;
-    }
-
-    runner.currentItem = runner.queue[0];
+  function startWaitingAndRamp() {
+    if (!runner.currentItem) return;
     runner.phase = "waiting";
     updateStageUI();
 
-    const delayMs = 700 + Math.floor(Math.random() * 1000);
+    const delayMs = 700 + Math.floor(Math.random() * 900);
     runner.delayTimer = setTimeout(() => {
       runner.delayTimer = null;
       if (runner.phase !== "waiting" || !runner.currentItem) return;
@@ -958,6 +1260,29 @@
         }
       );
     }, delayMs);
+  }
+
+  function launchNextTrial() {
+    if (!runner.queue.length) {
+      stopRunner();
+      setFeedback("Alle Messungen für diese Person abgeschlossen!", "ok");
+      renderPersonSidebar();
+      updateStageUI();
+      return;
+    }
+
+    runner.currentItem = runner.queue[0];
+
+    if (state.config.previewTone !== false) {
+      runner.phase = "preview";
+      updateStageUI();
+      audio.playPreviewTone(runner.currentItem.freq, runner.currentItem.channel, () => {
+        if (runner.phase !== "preview") return;
+        startWaitingAndRamp();
+      });
+    } else {
+      startWaitingAndRamp();
+    }
   }
 
   function recordTrialResult(dbValue, notHeard) {
@@ -1015,7 +1340,7 @@
   }
 
   function handleSkipFrequency() {
-    if ((runner.phase !== "waiting" && runner.phase !== "playing") || !runner.currentItem) return;
+    if ((runner.phase !== "preview" && runner.phase !== "waiting" && runner.phase !== "playing") || !runner.currentItem) return;
     const person = state.persons[state.activePersonIndex];
     if (!person) return;
 
@@ -1095,7 +1420,7 @@
         handleUserHeard();
       }
     } else if (ev.key === "s" || ev.key === "S") {
-      if (runner.phase === "waiting" || runner.phase === "playing") {
+      if (runner.phase === "preview" || runner.phase === "waiting" || runner.phase === "playing") {
         ev.preventDefault();
         handleSkipFrequency();
       }
@@ -1440,7 +1765,7 @@
       comparisonBands: els.toggleComparisonBands.checked,
       resultsEarFilter: els.selectResultsEarFilter.value || "all"
     };
-    saveStoredPrefs(state.config, viewPrefs);
+    saveStoredPrefs(state.config, viewPrefs, state.frequencies);
   }
 
   function applyViewPrefsToControls() {
@@ -1565,6 +1890,6 @@
 
   // ==================== INIT ====================
   applyViewPrefsToControls();
-  saveStoredPrefs(state.config, viewPrefs);
+  saveStoredPrefs(state.config, viewPrefs, state.frequencies);
   renderSetup();
 })();
