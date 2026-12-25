@@ -46,13 +46,14 @@
   // ==================== STATE & MIGRATION ====================
   function getDefaultViewPrefs() {
     return {
-      audiogramAxis: false,
+      audiogramAxis: true,
       showBoxplots: true,
       showMeans: true,
       showPoints: true,
       comparisonBands: false,
       showLrDiff: false,
-      resultsEarFilter: "all"
+      resultsEarFilter: "all",
+      version: 2
     };
   }
 
@@ -266,7 +267,13 @@
   }
 
   let state = loadState();
-  let viewPrefs = Object.assign(getDefaultViewPrefs(), (loadStoredPrefs() && loadStoredPrefs().viewPrefs) || {});
+  const storedPrefsObj = loadStoredPrefs();
+  let viewPrefs = Object.assign(getDefaultViewPrefs(), (storedPrefsObj && storedPrefsObj.viewPrefs) || {});
+  // One-time migration to make the intuitive audiogram Y-axis (quieter at top) the default
+  if (!storedPrefsObj || !storedPrefsObj.viewPrefs || storedPrefsObj.viewPrefs.version !== 2) {
+    viewPrefs.audiogramAxis = true;
+    viewPrefs.version = 2;
+  }
   let presets = loadPresets();
   let savedIndicatorTimer = null;
 
@@ -2417,7 +2424,8 @@
       showPoints: els.toggleShowPoints.checked,
       comparisonBands: els.toggleComparisonBands.checked,
       showLrDiff: els.toggleShowLrDiff.checked,
-      resultsEarFilter: viewPrefs.resultsEarFilter || "all"
+      resultsEarFilter: viewPrefs.resultsEarFilter || "all",
+      version: 2
     };
     saveStoredPrefs(state.config, viewPrefs, state.frequencies);
   }

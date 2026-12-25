@@ -224,7 +224,7 @@
    */
   function renderUnifiedChart(container, seriesList, frequencies, options) {
     const opts = Object.assign({
-      invertY: false,
+      invertY: true,
       showBoxplots: true,
       showMeans: true,
       showPoints: true,
