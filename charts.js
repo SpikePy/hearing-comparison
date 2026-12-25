@@ -224,7 +224,7 @@
     const opts = Object.assign({
       invertY: false,
       showPoints: true,
-      yMin: -75,
+      yMin: -85,
       yMax: 0,
       onHover: null,
       onLeave: null
@@ -417,7 +417,7 @@
     const opts = Object.assign({
       invertY: false,
       showBands: true,
-      yMin: -75,
+      yMin: -85,
       yMax: 0,
       onHover: null,
       onLeave: null

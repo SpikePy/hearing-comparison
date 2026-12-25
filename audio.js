@@ -6,7 +6,7 @@
 (function (global) {
   "use strict";
 
-  const MIN_DB = -75; // Very quiet starting level (dBFS)
+  const MIN_DB = -85; // Very quiet starting level (dBFS)
   const MAX_DB = -3;  // Safe ceiling below digital clipping (dBFS)
 
   function dbToGain(db) {

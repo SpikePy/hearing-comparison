@@ -1371,7 +1371,7 @@
           const base = prof[ch][fIdx] ?? -45;
           p.measurements[ch][String(f)] = offsets.map((off, tIdx) => {
             const jitter = Math.sin((idx + 1) * 7 + (fIdx + 1) * 13 + (cIdx + 1) * 11 + tIdx * 5) * 0.9;
-            const db = Math.max(-74, Math.min(-3, Math.round((base + off * prof.spread + jitter) * 10) / 10));
+            const db = Math.max(-84, Math.min(-3, Math.round((base + off * prof.spread + jitter) * 10) / 10));
             return { db, notHeard: false };
           });
         });
