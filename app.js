@@ -132,28 +132,52 @@
         both: {},
         left: {},
         right: {}
+      },
+      skipped: {
+        both: {},
+        left: {},
+        right: {}
       }
     };
   }
 
   /**
-   * Ensure `person.measurements` has the `{ both, left, right }` shape.
+   * Ensure `person.measurements` and `person.skipped` have the `{ both, left, right }` shape.
    * Seamlessly migrates legacy v1 `{ "100": [...] }` objects into `both`.
    */
   function normalizePersonMeasurements(person) {
     if (!person.measurements || typeof person.measurements !== "object") {
       person.measurements = { both: {}, left: {}, right: {} };
-      return;
-    }
-    const m = person.measurements;
-    if (!m.both && !m.left && !m.right) {
-      // Legacy format: frequency keys directly on measurements
-      person.measurements = { both: { ...m }, left: {}, right: {} };
     } else {
-      if (!m.both) m.both = {};
-      if (!m.left) m.left = {};
-      if (!m.right) m.right = {};
+      const m = person.measurements;
+      if (!m.both && !m.left && !m.right) {
+        person.measurements = { both: { ...m }, left: {}, right: {} };
+      } else {
+        if (!m.both) m.both = {};
+        if (!m.left) m.left = {};
+        if (!m.right) m.right = {};
+      }
     }
+
+    if (!person.skipped || typeof person.skipped !== "object") {
+      person.skipped = { both: {}, left: {}, right: {} };
+    } else {
+      if (!person.skipped.both) person.skipped.both = {};
+      if (!person.skipped.left) person.skipped.left = {};
+      if (!person.skipped.right) person.skipped.right = {};
+    }
+  }
+
+  function isFreqSkipped(person, freq, channel) {
+    normalizePersonMeasurements(person);
+    const ch = channel || "both";
+    return Boolean(person.skipped[ch] && person.skipped[ch][String(freq)]);
+  }
+
+  function markFreqSkipped(person, freq, channel) {
+    normalizePersonMeasurements(person);
+    const ch = channel || "both";
+    person.skipped[ch][String(freq)] = true;
   }
 
   function getActiveChannels() {
@@ -293,6 +317,7 @@
     stageFeedback: document.getElementById("stage-feedback"),
     btnStartResume: document.getElementById("btn-start-resume"),
     btnHear: document.getElementById("btn-hear"),
+    btnSkipFreq: document.getElementById("btn-skip-freq"),
     btnPause: document.getElementById("btn-pause"),
     btnNextPerson: document.getElementById("btn-next-person"),
 
@@ -348,8 +373,12 @@
     const channels = getActiveChannels();
     channels.forEach((ch) => {
       state.frequencies.forEach((freq) => {
-        const arr = getTrials(person, freq, ch);
-        count += Math.min(arr.length, state.config.trialsPerFreq);
+        if (isFreqSkipped(person, freq, ch)) {
+          count += state.config.trialsPerFreq;
+        } else {
+          const arr = getTrials(person, freq, ch);
+          count += Math.min(arr.length, state.config.trialsPerFreq);
+        }
       });
     });
     return count;
@@ -706,6 +735,7 @@
 
     channels.forEach((channel) => {
       state.frequencies.forEach((freq) => {
+        if (isFreqSkipped(person, freq, channel)) return;
         const existing = getTrials(person, freq, channel);
         const missing = Math.max(0, state.config.trialsPerFreq - existing.length);
         for (let i = 0; i < missing; i++) {
@@ -825,6 +855,7 @@
         `Übergib den Kopfhörer an die nächste Person (Systemlautstärke nicht verändern) oder öffne die Auswertung.`;
       els.btnStartResume.classList.add("hidden");
       els.btnHear.classList.add("hidden");
+      els.btnSkipFreq.classList.add("hidden");
       els.btnPause.classList.add("hidden");
 
       const nextIncomplete = findNextIncompletePersonIndex();
@@ -844,6 +875,7 @@
       els.btnStartResume.textContent = done > 0 ? "Messung fortsetzen" : "Messung starten";
       els.btnStartResume.classList.remove("hidden");
       els.btnHear.classList.add("hidden");
+      els.btnSkipFreq.classList.add("hidden");
       els.btnPause.classList.add("hidden");
     } else if ((runner.phase === "waiting" || runner.phase === "playing") && runner.currentItem) {
       const { freq, channel } = runner.currentItem;
@@ -859,6 +891,7 @@
       els.soundVisualizer.classList.add(runner.phase === "waiting" ? "waiting" : "playing");
       els.btnStartResume.classList.add("hidden");
       els.btnHear.classList.remove("hidden");
+      els.btnSkipFreq.classList.remove("hidden");
       els.btnPause.classList.remove("hidden");
     }
   }
@@ -981,8 +1014,39 @@
     }
   }
 
+  function handleSkipFrequency() {
+    if ((runner.phase !== "waiting" && runner.phase !== "playing") || !runner.currentItem) return;
+    const person = state.persons[state.activePersonIndex];
+    if (!person) return;
+
+    if (runner.delayTimer) {
+      clearTimeout(runner.delayTimer);
+      runner.delayTimer = null;
+    }
+    audio.stop();
+
+    const { freq, channel } = runner.currentItem;
+    markFreqSkipped(person, freq, channel);
+    runner.queue = runner.queue.filter(
+      (item) => !(item.freq === freq && item.channel === channel)
+    );
+    saveState();
+    renderPersonSidebar();
+
+    const earPrefix = state.config.earMode === "separate" ? `${EAR_SHORT[channel]} · ` : "";
+    setFeedback(`${earPrefix}${formatFreq(freq)} übersprungen.`, "warn");
+
+    if (runner.queue.length === 0) {
+      stopRunner();
+      updateStageUI();
+    } else {
+      launchNextTrial();
+    }
+  }
+
   els.btnStartResume.addEventListener("click", startOrResumeTest);
   els.btnHear.addEventListener("click", handleUserHeard);
+  els.btnSkipFreq.addEventListener("click", handleSkipFrequency);
 
   els.btnPause.addEventListener("click", () => {
     stopRunner();
@@ -1000,6 +1064,7 @@
     normalizePersonMeasurements(person);
     getActiveChannels().forEach((ch) => {
       person.measurements[ch] = {};
+      person.skipped[ch] = {};
     });
     saveState();
     setFeedback("", "");
@@ -1028,6 +1093,11 @@
       if (runner.phase === "waiting" || runner.phase === "playing") {
         ev.preventDefault();
         handleUserHeard();
+      }
+    } else if (ev.key === "s" || ev.key === "S") {
+      if (runner.phase === "waiting" || runner.phase === "playing") {
+        ev.preventDefault();
+        handleSkipFrequency();
       }
     }
   });
@@ -1297,8 +1367,11 @@
           const trials = getTrials(person, freq, ch);
           const vals = trials.map((t) => (typeof t === "number" ? t : t.db));
           const stats = computeStats(vals);
-          if (!stats) return;
-          rows.push({ person, channel: ch, freq, stats });
+          if (stats) {
+            rows.push({ person, channel: ch, freq, stats, skipped: false });
+          } else if (isFreqSkipped(person, freq, ch)) {
+            rows.push({ person, channel: ch, freq, stats: null, skipped: true });
+          }
         });
       });
     });
@@ -1325,8 +1398,9 @@
         </thead>
         <tbody>
           ${rows
-            .map(
-              ({ person, channel, freq, stats }) => `
+            .map(({ person, channel, freq, stats }) =>
+              stats
+                ? `
             <tr>
               <td>
                 <span class="color-dot" style="background:${person.color};margin-right:6px;vertical-align:middle;"></span>
@@ -1340,6 +1414,16 @@
               <td>${formatDb(stats.q1)} bis ${formatDb(stats.q3)}</td>
               <td>${formatDb(stats.min)} bis ${formatDb(stats.max)}</td>
               <td>± ${stats.std.toFixed(1).replace(".", ",")} dB</td>
+            </tr>`
+                : `
+            <tr>
+              <td>
+                <span class="color-dot" style="background:${person.color};margin-right:6px;vertical-align:middle;"></span>
+                ${escapeHtml(person.name)}
+              </td>
+              <td>${EAR_SHORT[channel]}</td>
+              <td>${formatFreq(freq)}</td>
+              <td colspan="6" class="muted">Übersprungen</td>
             </tr>`
             )
             .join("")}

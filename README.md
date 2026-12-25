@@ -9,7 +9,7 @@ Eine lokale, rein clientseitige Webanwendung (ohne externe Abhängigkeiten oder 
 - **Mehrfachmessungen pro Frequenz:** Standardmäßig **5 Messungen pro Frequenz** (einstellbar von 1 bis 15), wahlweise zufällig gemischt oder aufsteigend.
 - **Ohrmodus (Beide Ohren oder je Ohr getrennt):** Wahlweise **beide Ohren gleichzeitig (Stereo)** oder **linkes und rechtes Ohr getrennt** messen (per Web Audio `StereoPannerNode` inkl. Links/Rechts-Kopfhörertest).
 - **Ansteigende Lautstärke-Rampe (Web Audio API):** Jeder Sinuston startet sehr leise (-75 dBFS) mit weicher Anti-Klick-Hüllkurve und wird kontinuierlich lauter (4, 6 oder 9 dB/s). Sobald der Ton hörbar ist, wird geklickt oder die **Leertaste** gedrückt.
-- **Fehl-Klick-Schutz & Kalibrierung:** Ein zufälliger Vorlauf vor jedem Ton verhindert rhythmisches Klicken; ein 1000-Hz-Testton hilft bei der einmaligen Lautstärkekalibrierung.
+- **Fehl-Klick-Schutz, Skip & Kalibrierung:** Ein zufälliger Vorlauf vor jedem Ton verhindert rhythmisches Klicken; nicht hörbare Frequenzen lassen sich jederzeit per Button oder Taste **`S`** überspringen; ein 1000-Hz-Testton hilft bei der einmaligen Lautstärkekalibrierung.
 - **Boxplot-Diagramme & Frequenzverlauf:**
   - **Pro Person:** Boxplot je Frequenz (Minimum/Maximum-Whisker, Q1–Q3-Box, Median, Einzelmessungen & Ausreißer) sowie **verbundene Mittelwerte** als klar erkennbarer Frequenzverlauf — im getrennten Ohrmodus als gepaarte **Links (Blau, durchgezogen)** & **Rechts (Rot, gestrichelt)** Boxplots mit Filteroption.
   - **Direkter Vergleich:** Überlagerte Mittelwert-Frequenzverläufe aller Personen inkl. optionalem Q1–Q3-Streuungsband und Ohr-Filter (Links & Rechts / Nur Links / Nur Rechts).
