@@ -57,7 +57,7 @@
         </div>
       </div>
 
-      <div class="grid-2">
+      <div class="setup-stack">
         <!-- Personen-Konfiguration -->
         <div class="card">
           <div class="card-header">
@@ -68,10 +68,10 @@
             </div>
           </div>
           <p class="hint">Legt fest, wie viele Personen verglichen werden sollen, und gebt Namen ein.</p>
-          <div id="person-list" class="person-list"></div>
+          <div id="person-list" class="person-list person-list-grid"></div>
         </div>
 
-        <!-- Messparameter -->
+        <!-- Messparameter (volle Breite für präzises Arbeiten am Frequenzband) -->
         <div class="card">
           <div class="card-header">
             <h2>Messparameter</h2>
@@ -129,6 +129,23 @@
             </p>
 
             <div class="freq-preview-footer">
+              <div class="freq-manual-header">
+                <span class="diagram-control-label">Exakte Frequenzen (Hz — direkt bearbeitbar):</span>
+                <div class="freq-add-inline">
+                  <input
+                    type="number"
+                    id="input-add-freq"
+                    min="20"
+                    max="20000"
+                    step="1"
+                    placeholder="z. B. 4000 Hz"
+                    aria-label="Exakte Frequenz in Hz hinzufügen"
+                  />
+                  <button type="button" class="btn btn-secondary btn-xs" id="btn-add-freq">
+                    + Hinzufügen
+                  </button>
+                </div>
+              </div>
               <div id="freq-chips" class="freq-chips"></div>
               <span id="preview-duration-est" class="muted"></span>
             </div>

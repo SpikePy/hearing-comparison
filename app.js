@@ -304,6 +304,8 @@
     trialsDotPicker: document.getElementById("trials-dot-picker"),
     previewDurationEst: document.getElementById("preview-duration-est"),
     freqChips: document.getElementById("freq-chips"),
+    inputAddFreq: document.getElementById("input-add-freq"),
+    btnAddFreq: document.getElementById("btn-add-freq"),
     freqBandContainer: document.getElementById("freq-band-container"),
     btnDistributeFreqs: document.getElementById("btn-distribute-freqs"),
     btnResetParams: document.getElementById("btn-reset-params"),
@@ -553,7 +555,7 @@
   const SVG_NS = "http://www.w3.org/2000/svg";
   const FULL_MIN_HZ = 20;
   const FULL_MAX_HZ = 20000;
-  const BAND_TICKS = [20, 50, 100, 200, 500, 1000, 2000, 4000, 8000, 16000, 20000];
+  const BAND_TICKS = [20, 30, 50, 100, 200, 300, 500, 1000, 2000, 3000, 5000, 8000, 12000, 16000, 20000];
 
   function svgEl(tag, attrs, parent) {
     const node = document.createElementNS(SVG_NS, tag);
@@ -584,9 +586,9 @@
     const container = els.freqBandContainer;
     if (!container) return;
 
-    const width = 640;
-    const height = 186;
-    const pad = { left: 26, right: 26, top: 34, bottom: 30 };
+    const width = 1120;
+    const height = 220;
+    const pad = { left: 32, right: 32, top: 36, bottom: 32 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
 
@@ -1017,10 +1019,75 @@
   function renderFreqChipsAndDuration() {
     els.previewFreqTotal.textContent = String(state.frequencies.length);
     els.freqChips.innerHTML = "";
-    [...state.frequencies].sort((a, b) => a - b).forEach((freq) => {
-      const chip = document.createElement("span");
-      chip.className = "freq-chip";
-      chip.textContent = formatFreq(freq);
+    const sortedFreqs = [...state.frequencies].sort((a, b) => a - b);
+
+    sortedFreqs.forEach((freq) => {
+      const chip = document.createElement("div");
+      chip.className = "freq-edit-chip";
+
+      const inp = document.createElement("input");
+      inp.type = "number";
+      inp.min = String(FULL_MIN_HZ);
+      inp.max = String(FULL_MAX_HZ);
+      inp.step = "1";
+      inp.value = String(freq);
+      inp.setAttribute("aria-label", `Frequenz ${freq} Hz bearbeiten`);
+
+      const commitEdit = () => {
+        const parsed = Math.round(Number(inp.value));
+        if (!Number.isFinite(parsed)) {
+          inp.value = String(freq);
+          return;
+        }
+        const clamped = Math.max(FULL_MIN_HZ, Math.min(FULL_MAX_HZ, parsed));
+        if (clamped === freq) return;
+
+        // Replace this exact frequency entry
+        const idx = state.frequencies.indexOf(freq);
+        if (idx !== -1) {
+          state.frequencies[idx] = clamped;
+        }
+        state.frequencies = Array.from(new Set(state.frequencies)).sort((a, b) => a - b);
+        state.config.freqCount = state.frequencies.length;
+
+        // Expand cutoff bounds automatically if manual Hz lies outside current bounds
+        if (clamped < state.config.minFreq) state.config.minFreq = clamped;
+        if (clamped > state.config.maxFreq) state.config.maxFreq = clamped;
+
+        saveState();
+        saveStoredPrefs(state.config, viewPrefs, state.frequencies);
+        renderSetupListsAndPreview();
+      };
+
+      inp.addEventListener("change", commitEdit);
+      inp.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          inp.blur();
+        }
+      });
+
+      const unit = document.createElement("span");
+      unit.className = "freq-edit-unit";
+      unit.textContent = "Hz";
+
+      const rmBtn = document.createElement("button");
+      rmBtn.type = "button";
+      rmBtn.className = "freq-edit-remove";
+      rmBtn.textContent = "×";
+      rmBtn.title = `${freq} Hz entfernen`;
+      rmBtn.disabled = state.frequencies.length <= 2;
+      rmBtn.addEventListener("click", () => {
+        if (state.frequencies.length <= 2) return;
+        const idx = state.frequencies.indexOf(freq);
+        if (idx !== -1) state.frequencies.splice(idx, 1);
+        state.config.freqCount = state.frequencies.length;
+        saveState();
+        saveStoredPrefs(state.config, viewPrefs, state.frequencies);
+        renderSetupListsAndPreview();
+      });
+
+      chip.append(inp, unit, rmBtn);
       els.freqChips.appendChild(chip);
     });
 
@@ -1033,6 +1100,31 @@
     const earNote = state.config.earMode === "separate" ? " (Links + Rechts)" : "";
     els.previewDurationEst.textContent =
       `ca. ${mins > 0 ? mins + " Min. " : ""}${secs} Sek. pro Person (${target} Messungen${earNote})`;
+  }
+
+  function handleAddManualFrequency() {
+    if (!els.inputAddFreq) return;
+    if (state.frequencies.length >= 20) {
+      alert("Maximal 20 Frequenzen gleichzeitig möglich.");
+      return;
+    }
+    const parsed = Math.round(Number(els.inputAddFreq.value));
+    if (!Number.isFinite(parsed) || parsed < FULL_MIN_HZ || parsed > FULL_MAX_HZ) {
+      alert(`Bitte eine Frequenz zwischen ${FULL_MIN_HZ} Hz und ${FULL_MAX_HZ} Hz eingeben.`);
+      return;
+    }
+    if (!state.frequencies.includes(parsed)) {
+      state.frequencies = [...state.frequencies, parsed].sort((a, b) => a - b);
+      state.config.freqCount = state.frequencies.length;
+      if (parsed < state.config.minFreq) state.config.minFreq = parsed;
+      if (parsed > state.config.maxFreq) state.config.maxFreq = parsed;
+      saveState();
+      saveStoredPrefs(state.config, viewPrefs, state.frequencies);
+      renderSetupListsAndPreview();
+      flashSavedIndicator(`✓ ${formatFreq(parsed)} hinzugefügt`);
+    }
+    els.inputAddFreq.value = "";
+    els.inputAddFreq.focus();
   }
 
   function renderSetupListsAndPreview() {
@@ -1085,6 +1177,14 @@
   els.btnFreqInc.addEventListener("click", () => setFreqCountGraphical(state.config.freqCount + 1));
   els.btnTrialsDec.addEventListener("click", () => setTrialsPerFreqGraphical(state.config.trialsPerFreq - 1));
   els.btnTrialsInc.addEventListener("click", () => setTrialsPerFreqGraphical(state.config.trialsPerFreq + 1));
+
+  els.btnAddFreq.addEventListener("click", handleAddManualFrequency);
+  els.inputAddFreq.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      handleAddManualFrequency();
+    }
+  });
 
   els.btnDistributeFreqs.addEventListener("click", () => {
     syncConfigFromInputs(true);

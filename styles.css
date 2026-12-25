@@ -39,9 +39,9 @@ body {
 
 .container {
   width: 100%;
-  max-width: 1240px;
+  max-width: 1480px;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 24px;
 }
 
 /* Header */
@@ -196,6 +196,18 @@ body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
+}
+
+.setup-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.person-list-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
 }
 
 @media (max-width: 900px) {
@@ -555,7 +567,7 @@ select:focus {
 .freq-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .freq-chip {
@@ -566,6 +578,85 @@ select:focus {
   border: 1px solid var(--border);
   color: var(--text);
   font-variant-numeric: tabular-nums;
+}
+
+.freq-manual-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.freq-add-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.freq-add-inline input[type="number"] {
+  width: 128px;
+  padding: 5px 9px;
+  font-size: 0.82rem;
+}
+
+.freq-edit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 3px 6px;
+  transition: border-color 0.15s;
+}
+
+.freq-edit-chip:focus-within {
+  border-color: var(--primary);
+}
+
+.freq-edit-chip input[type="number"] {
+  width: 68px;
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.freq-edit-chip input[type="number"]:focus {
+  outline: none;
+}
+
+.freq-edit-unit {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.freq-edit-remove {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 0 3px;
+  border-radius: 4px;
+}
+
+.freq-edit-remove:hover:not(:disabled) {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.freq-edit-remove:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
 
 /* Buttons */
