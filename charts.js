@@ -1,8 +1,10 @@
 /**
  * Pure SVG charting & statistics engine for hearing threshold comparison.
- * Renders:
- *  1) Combined multi-person mean frequency curves (+ optional Q1-Q3 spread bands), supporting L/R dashed/solid lines
- *  2) Individual per-person boxplot charts (single channel OR paired Left & Right boxplots) with connected mean lines
+ * Renders a unified interactive chart supporting any combination of:
+ *  - Multi-person / multi-ear boxplots (auto-offset side-by-side per frequency)
+ *  - Connected mean frequency response curves
+ *  - Individual trial dots & outlier markers
+ *  - Optional Q1-Q3 quartile spread bands
  */
 (function (global) {
   "use strict";
@@ -98,7 +100,7 @@
     const logMax = Math.log10(Math.max(minF + 1, maxF));
     const logSpan = logMax - logMin || 1;
 
-    const insetX = Math.min(38, plotW * 0.055);
+    const insetX = Math.min(48, plotW * 0.055);
     const innerW = Math.max(10, plotW - insetX * 2);
 
     const xScale = (freq) => {
@@ -167,7 +169,7 @@
 
       const label = el("text", {
         x: x,
-        y: padding.top + plotH + 20,
+        y: padding.top + plotH + 22,
         "text-anchor": "middle",
         fill: "#cbd5e1",
         "font-size": 11
@@ -216,256 +218,104 @@
   }
 
   /**
-   * Render a per-person Boxplot chart with bold lines connecting all means across frequencies.
-   * `seriesList` has 1 entry (e.g. "Both Ears", or filtered L/R) or 2 entries (Left & Right paired side-by-side).
-   * Each series: { label, color, dashed, getTrials(freq) }
+   * Render the unified interactive comparison & boxplot chart.
+   * `seriesList`: array of { label, color, dashed, getTrials(freq) }
    */
-  function renderPersonBoxplot(container, personName, seriesList, frequencies, options) {
+  function renderUnifiedChart(container, seriesList, frequencies, options) {
     const opts = Object.assign({
       invertY: false,
+      showBoxplots: true,
+      showMeans: true,
       showPoints: true,
+      showBands: false,
       yMin: -85,
       yMax: 0,
       onHover: null,
       onLeave: null
     }, options);
 
-    const width = 860;
-    const height = 340;
-    const padding = { top: 24, right: 26, bottom: 50, left: 68 };
+    const width = 1160;
+    const height = 470;
+    const padding = { top: 26, right: 32, bottom: 54, left: 70 };
 
     container.innerHTML = "";
     const svg = el("svg", {
       viewBox: `0 0 ${width} ${height}`,
       role: "img",
-      "aria-label": `Boxplot chart with mean frequency curve for ${personName}`
+      "aria-label": "Unified hearing comparison chart with boxplots and mean frequency curves"
     }, container);
 
     const scales = createScales(frequencies, width, height, padding, opts.invertY, opts.yMin, opts.yMax);
     drawAxes(svg, frequencies, scales, width, height, padding, opts.invertY, opts.yMin, opts.yMax);
 
-    const { xScale, yScale } = scales;
-    const isPaired = seriesList.length > 1;
-    const slotW = scales.plotW / Math.max(frequencies.length, 3);
-    const boxWidth = isPaired
-      ? Math.max(10, Math.min(20, slotW * 0.24))
-      : Math.max(14, Math.min(34, slotW * 0.42));
-    const pairOffset = isPaired ? boxWidth * 0.62 : 0;
+    if (!seriesList.length) {
+      const msg = el("text", {
+        x: padding.left + scales.plotW / 2,
+        y: padding.top + scales.plotH / 2,
+        "text-anchor": "middle",
+        fill: "#9aa4b8",
+        "font-size": 14
+      }, svg);
+      msg.textContent = "Select at least one participant above to display results.";
+      return svg;
+    }
 
+    const { xScale, yScale } = scales;
+    const nSeries = seriesList.length;
+
+    // Compute clean horizontal slot & box width so multiple series never overlap
+    let minGapPx = scales.plotW / Math.max(frequencies.length, 3);
+    if (frequencies.length >= 2) {
+      for (let i = 1; i < frequencies.length; i++) {
+        const gap = Math.abs(xScale(frequencies[i]) - xScale(frequencies[i - 1]));
+        if (gap > 0 && gap < minGapPx) minGapPx = gap;
+      }
+    }
+
+    const groupSpan = Math.min(minGapPx * 0.72, nSeries * 26);
+    const boxWidth = nSeries === 1
+      ? Math.max(14, Math.min(34, minGapPx * 0.42))
+      : Math.max(7, Math.min(20, (groupSpan / nSeries) * 0.78));
+    const stepX = nSeries > 1 ? Math.min(boxWidth * 1.24, groupSpan / nSeries) : 0;
+
+    const bandLayer = el("g", { class: "band-layer" }, svg);
     const boxLayer = el("g", { class: "boxplot-layer" }, svg);
     const meanLineLayer = el("g", { class: "mean-line-layer" }, svg);
     const hitLayer = el("g", { class: "hit-layer" }, svg);
 
     seriesList.forEach((series, sIdx) => {
-      const dx = isPaired ? (sIdx === 0 ? -pairOffset : pairOffset) : 0;
-      const meanPoints = [];
+      // Only offset horizontally when boxplots or individual points are shown for multiple series
+      const useOffset = (opts.showBoxplots || opts.showPoints) && nSeries > 1;
+      const dx = useOffset ? (sIdx - (nSeries - 1) / 2) * stepX : 0;
 
+      const pts = [];
       frequencies.forEach((freq) => {
         const trials = series.getTrials(freq) || [];
         const values = trials.map((t) => (typeof t === "number" ? t : t.db));
         const stats = computeStats(values);
         if (!stats) return;
 
-        const cx = xScale(freq) + dx;
-        const yWhiskerLow = yScale(stats.whiskerLow);
-        const yWhiskerHigh = yScale(stats.whiskerHigh);
-        const yQ1 = yScale(stats.q1);
-        const yQ3 = yScale(stats.q3);
-        const yMedian = yScale(stats.median);
-        const yMean = yScale(stats.mean);
-
-        meanPoints.push({ x: cx, y: yMean, freq, stats, trials });
-
-        // Whisker vertical line
-        el("line", {
-          x1: cx,
-          x2: cx,
-          y1: yWhiskerLow,
-          y2: yWhiskerHigh,
-          stroke: series.color,
-          "stroke-width": 1.6,
-          "stroke-opacity": 0.85
-        }, boxLayer);
-
-        // Whisker caps
-        const capHalf = boxWidth * 0.34;
-        [yWhiskerLow, yWhiskerHigh].forEach((yw) => {
-          el("line", {
-            x1: cx - capHalf,
-            x2: cx + capHalf,
-            y1: yw,
-            y2: yw,
-            stroke: series.color,
-            "stroke-width": 1.6,
-            "stroke-opacity": 0.85
-          }, boxLayer);
+        pts.push({
+          freq,
+          stats,
+          trials,
+          cx: xScale(freq) + dx,
+          baseX: xScale(freq),
+          yMean: yScale(stats.mean),
+          yMedian: yScale(stats.median),
+          yQ1: yScale(stats.q1),
+          yQ3: yScale(stats.q3),
+          yWhiskerLow: yScale(stats.whiskerLow),
+          yWhiskerHigh: yScale(stats.whiskerHigh)
         });
-
-        // IQR Box (Q1 to Q3)
-        const boxTop = Math.min(yQ1, yQ3);
-        const boxHeight = Math.max(2, Math.abs(yQ3 - yQ1));
-        el("rect", {
-          x: cx - boxWidth / 2,
-          y: boxTop,
-          width: boxWidth,
-          height: boxHeight,
-          fill: series.color,
-          "fill-opacity": 0.24,
-          stroke: series.color,
-          "stroke-width": 1.8,
-          "stroke-dasharray": series.dashed ? "4 2" : null,
-          rx: 3
-        }, boxLayer);
-
-        // Median line
-        el("line", {
-          x1: cx - boxWidth / 2,
-          x2: cx + boxWidth / 2,
-          y1: yMedian,
-          y2: yMedian,
-          stroke: "#ffffff",
-          "stroke-width": 2
-        }, boxLayer);
-
-        // Individual measurement dots
-        if (opts.showPoints) {
-          stats.values.forEach((v, idx) => {
-            const jitter = stats.values.length > 1
-              ? ((idx / (stats.values.length - 1)) - 0.5) * (boxWidth * 0.52)
-              : 0;
-            const isOutlier = stats.outliers.includes(v);
-            el("circle", {
-              cx: cx + jitter,
-              cy: yScale(v),
-              r: isOutlier ? 3.5 : 2.4,
-              fill: isOutlier ? "#fbbf24" : series.color,
-              stroke: "#0f1117",
-              "stroke-width": 0.85,
-              "fill-opacity": isOutlier ? 0.95 : 0.78
-            }, boxLayer);
-          });
-        }
-
-        // Hover target column for this boxplot
-        const hitW = isPaired ? Math.max(boxWidth + 4, 16) : Math.max(boxWidth, 26);
-        const hitRect = el("rect", {
-          x: cx - hitW / 2,
-          y: padding.top,
-          width: hitW,
-          height: scales.plotH,
-          fill: "transparent",
-          style: "cursor: crosshair;"
-        }, hitLayer);
-
-        hitRect.addEventListener("mousemove", (ev) => {
-          if (opts.onHover) opts.onHover(ev, series.label, series.color, freq, stats, trials);
-        });
-        hitRect.addEventListener("mouseleave", () => {
-          if (opts.onLeave) opts.onLeave();
-        });
-      });
-
-      // Connected Mean Line (frequency response curve)
-      if (meanPoints.length >= 2) {
-        const pathD = meanPoints
-          .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-          .join(" ");
-
-        el("path", {
-          d: pathD,
-          fill: "none",
-          stroke: series.color,
-          "stroke-width": 2.6,
-          "stroke-dasharray": series.dashed ? "6 4" : null,
-          "stroke-linejoin": "round",
-          "stroke-linecap": "round"
-        }, meanLineLayer);
-      }
-
-      // Mean markers
-      meanPoints.forEach((p) => {
-        if (series.dashed) {
-          el("circle", {
-            cx: p.x,
-            cy: p.y,
-            r: 4.5,
-            fill: "#ffffff",
-            stroke: series.color,
-            "stroke-width": 2.2
-          }, meanLineLayer);
-        } else {
-          const s = 5.2;
-          const diamond = `M ${p.x} ${p.y - s} L ${p.x + s} ${p.y} L ${p.x} ${p.y + s} L ${p.x - s} ${p.y} Z`;
-          el("path", {
-            d: diamond,
-            fill: "#ffffff",
-            stroke: series.color,
-            "stroke-width": 2.2
-          }, meanLineLayer);
-        }
-      });
-    });
-
-    return svg;
-  }
-
-  /**
-   * Render combined multi-person comparison chart (connected mean frequency curves + optional Q1-Q3 bands).
-   * `seriesList`: array of { label, color, dashed, getTrials(freq) }
-   */
-  function renderComparisonChart(container, seriesList, frequencies, options) {
-    const opts = Object.assign({
-      invertY: false,
-      showBands: true,
-      yMin: -85,
-      yMax: 0,
-      onHover: null,
-      onLeave: null
-    }, options);
-
-    const width = 960;
-    const height = 390;
-    const padding = { top: 24, right: 28, bottom: 52, left: 68 };
-
-    container.innerHTML = "";
-    const svg = el("svg", {
-      viewBox: `0 0 ${width} ${height}`,
-      role: "img",
-      "aria-label": "Comparison chart of mean frequency curves for all participants"
-    }, container);
-
-    const scales = createScales(frequencies, width, height, padding, opts.invertY, opts.yMin, opts.yMax);
-    drawAxes(svg, frequencies, scales, width, height, padding, opts.invertY, opts.yMin, opts.yMax);
-
-    const { xScale, yScale } = scales;
-    const bandLayer = el("g", { class: "band-layer" }, svg);
-    const lineLayer = el("g", { class: "line-layer" }, svg);
-    const dotLayer = el("g", { class: "dot-layer" }, svg);
-
-    seriesList.forEach((series) => {
-      const pts = [];
-      frequencies.forEach((freq) => {
-        const trials = series.getTrials(freq) || [];
-        const values = trials.map((t) => (typeof t === "number" ? t : t.db));
-        const stats = computeStats(values);
-        if (stats) {
-          pts.push({
-            freq,
-            stats,
-            trials,
-            x: xScale(freq),
-            yMean: yScale(stats.mean),
-            yQ1: yScale(stats.q1),
-            yQ3: yScale(stats.q3)
-          });
-        }
       });
 
       if (!pts.length) return;
 
+      // 1) Optional Q1-Q3 spread band
       if (opts.showBands && pts.length >= 2) {
-        const topEdge = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.yQ3.toFixed(1)}`).join(" ");
-        const bottomEdge = [...pts].reverse().map((p) => `L ${p.x.toFixed(1)} ${p.yQ1.toFixed(1)}`).join(" ");
+        const topEdge = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.cx.toFixed(1)} ${p.yQ3.toFixed(1)}`).join(" ");
+        const bottomEdge = [...pts].reverse().map((p) => `L ${p.cx.toFixed(1)} ${p.yQ1.toFixed(1)}`).join(" ");
         el("path", {
           d: `${topEdge} ${bottomEdge} Z`,
           fill: series.color,
@@ -474,34 +324,141 @@
         }, bandLayer);
       }
 
-      if (pts.length >= 2) {
-        const pathD = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.yMean.toFixed(1)}`).join(" ");
-        el("path", {
-          d: pathD,
-          fill: "none",
-          stroke: series.color,
-          "stroke-width": 2.7,
-          "stroke-dasharray": series.dashed ? "7 4" : null,
-          "stroke-linejoin": "round",
-          "stroke-linecap": "round"
-        }, lineLayer);
+      // 2) Optional Boxplots
+      if (opts.showBoxplots) {
+        pts.forEach((p) => {
+          // Whisker line
+          el("line", {
+            x1: p.cx,
+            x2: p.cx,
+            y1: p.yWhiskerLow,
+            y2: p.yWhiskerHigh,
+            stroke: series.color,
+            "stroke-width": 1.5,
+            "stroke-opacity": 0.85
+          }, boxLayer);
+
+          // Whisker caps
+          const capHalf = boxWidth * 0.34;
+          [p.yWhiskerLow, p.yWhiskerHigh].forEach((yw) => {
+            el("line", {
+              x1: p.cx - capHalf,
+              x2: p.cx + capHalf,
+              y1: yw,
+              y2: yw,
+              stroke: series.color,
+              "stroke-width": 1.5,
+              "stroke-opacity": 0.85
+            }, boxLayer);
+          });
+
+          // IQR Box (Q1 to Q3)
+          const boxTop = Math.min(p.yQ1, p.yQ3);
+          const boxHeight = Math.max(2, Math.abs(p.yQ3 - p.yQ1));
+          el("rect", {
+            x: p.cx - boxWidth / 2,
+            y: boxTop,
+            width: boxWidth,
+            height: boxHeight,
+            fill: series.color,
+            "fill-opacity": 0.24,
+            stroke: series.color,
+            "stroke-width": 1.7,
+            "stroke-dasharray": series.dashed ? "4 2" : null,
+            rx: 2.5
+          }, boxLayer);
+
+          // Median line
+          el("line", {
+            x1: p.cx - boxWidth / 2,
+            x2: p.cx + boxWidth / 2,
+            y1: p.yMedian,
+            y2: p.yMedian,
+            stroke: "#ffffff",
+            "stroke-width": 1.8
+          }, boxLayer);
+        });
       }
 
-      pts.forEach((p) => {
-        const dot = el("circle", {
-          cx: p.x,
-          cy: p.yMean,
-          r: 4.8,
-          fill: series.dashed ? "#0f1117" : series.color,
-          stroke: series.dashed ? series.color : "#0f1117",
-          "stroke-width": 2,
-          style: "cursor: pointer;"
-        }, dotLayer);
+      // 3) Optional individual trial dots
+      if (opts.showPoints) {
+        pts.forEach((p) => {
+          p.stats.values.forEach((v, idx) => {
+            const jitter = p.stats.values.length > 1
+              ? ((idx / (p.stats.values.length - 1)) - 0.5) * (boxWidth * 0.5)
+              : 0;
+            const isOutlier = p.stats.outliers.includes(v);
+            el("circle", {
+              cx: p.cx + jitter,
+              cy: yScale(v),
+              r: isOutlier ? 3.4 : 2.3,
+              fill: isOutlier ? "#fbbf24" : series.color,
+              stroke: "#0f1117",
+              "stroke-width": 0.8,
+              "fill-opacity": isOutlier ? 0.95 : 0.78
+            }, boxLayer);
+          });
+        });
+      }
 
-        dot.addEventListener("mousemove", (ev) => {
+      // 4) Optional Connected Mean Curve & Markers
+      if (opts.showMeans) {
+        if (pts.length >= 2) {
+          const pathD = pts
+            .map((p, i) => `${i === 0 ? "M" : "L"} ${p.cx.toFixed(1)} ${p.yMean.toFixed(1)}`)
+            .join(" ");
+          el("path", {
+            d: pathD,
+            fill: "none",
+            stroke: series.color,
+            "stroke-width": 2.7,
+            "stroke-dasharray": series.dashed ? "7 4" : null,
+            "stroke-linejoin": "round",
+            "stroke-linecap": "round"
+          }, meanLineLayer);
+        }
+
+        pts.forEach((p) => {
+          if (series.dashed) {
+            el("circle", {
+              cx: p.cx,
+              cy: p.yMean,
+              r: 4.6,
+              fill: "#ffffff",
+              stroke: series.color,
+              "stroke-width": 2.2
+            }, meanLineLayer);
+          } else {
+            const s = 5.2;
+            const diamond = `M ${p.cx} ${p.yMean - s} L ${p.cx + s} ${p.yMean} L ${p.cx} ${p.yMean + s} L ${p.cx - s} ${p.yMean} Z`;
+            el("path", {
+              d: diamond,
+              fill: "#ffffff",
+              stroke: series.color,
+              "stroke-width": 2.2
+            }, meanLineLayer);
+          }
+        });
+      }
+
+      // 5) Interactive hover targets for every data point / boxplot
+      pts.forEach((p) => {
+        const targetTop = Math.min(p.yWhiskerLow, p.yWhiskerHigh, p.yMean) - 10;
+        const targetBottom = Math.max(p.yWhiskerLow, p.yWhiskerHigh, p.yMean) + 10;
+        const hitW = Math.max(boxWidth + 4, 16);
+        const hitRect = el("rect", {
+          x: p.cx - hitW / 2,
+          y: Math.max(padding.top, targetTop),
+          width: hitW,
+          height: Math.max(22, targetBottom - targetTop),
+          fill: "transparent",
+          style: "cursor: pointer;"
+        }, hitLayer);
+
+        hitRect.addEventListener("mousemove", (ev) => {
           if (opts.onHover) opts.onHover(ev, series.label, series.color, p.freq, p.stats, p.trials);
         });
-        dot.addEventListener("mouseleave", () => {
+        hitRect.addEventListener("mouseleave", () => {
           if (opts.onLeave) opts.onLeave();
         });
       });
@@ -540,8 +497,7 @@
     computeStats,
     formatFreq,
     formatDb,
-    renderPersonBoxplot,
-    renderComparisonChart,
+    renderUnifiedChart,
     downloadSvg
   };
 })(window);

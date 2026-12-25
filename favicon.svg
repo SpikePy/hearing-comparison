@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="55%" stop-color="#4f8cff"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="earGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded dark badge -->
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="13.5" fill="none" stroke="#334155" stroke-width="1.5"/>
+
+  <!-- Subtle frequency grid -->
+  <line x1="8" y1="44" x2="56" y2="44" stroke="#1e293b" stroke-width="1"/>
+  <line x1="8" y1="30" x2="56" y2="30" stroke="#1e293b" stroke-width="1"/>
+
+  <!-- Stylized ear silhouette (left side) -->
+  <path
+    d="M17 24 C17 15, 29 13, 32 20 C34 25, 31 30, 27 33 C25 35, 25 38, 26 41 C27 45, 23 49, 19 48 C15 47, 14 43, 15 39"
+    fill="none"
+    stroke="url(#earGrad)"
+    stroke-width="3.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Inner ear fold -->
+  <path
+    d="M21 25 C21 20, 27 19, 28 23 C29 26, 26 28, 24 30 C22 32, 22 35, 23 37"
+    fill="none"
+    stroke="#94a3b8"
+    stroke-width="2.2"
+    stroke-linecap="round"
+  />
+
+  <!-- Frequency response curve / audiometry wave (sweeping from ear across right) -->
+  <path
+    d="M27 36 L34 31 L40 20 L46 27 L52 17 L56 29"
+    fill="none"
+    stroke="url(#wave)"
+    stroke-width="3.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Glowing frequency data points on the curve -->
+  <circle cx="40" cy="20" r="2.6" fill="#38bdf8" stroke="#0f172a" stroke-width="1"/>
+  <circle cx="52" cy="17" r="2.6" fill="#a855f7" stroke="#0f172a" stroke-width="1"/>
+</svg>

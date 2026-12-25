@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hearing Comparison — Audiometry &amp; Boxplot Analysis</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -420,12 +421,24 @@
             </select>
           </div>
           <label class="toggle-label">
-            <input type="checkbox" id="toggle-audiogram-axis" />
-            <span>Audiogram Axis (quiet at top)</span>
+            <input type="checkbox" id="toggle-show-boxplots" checked />
+            <span>Boxplots</span>
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="toggle-show-means" checked />
+            <span>Mean Curves</span>
           </label>
           <label class="toggle-label">
             <input type="checkbox" id="toggle-show-points" checked />
-            <span>Show individual trials</span>
+            <span>Individual Trials</span>
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="toggle-comparison-bands" />
+            <span>Q1–Q3 Band</span>
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="toggle-audiogram-axis" />
+            <span>Audiogram Axis</span>
           </label>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">CSV</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">JSON</button>
@@ -445,36 +458,31 @@
         <!-- KPI Summary Cards -->
         <div id="summary-cards" class="summary-grid"></div>
 
-        <!-- Combined Multi-Person Comparison Chart -->
+        <!-- Unified Interactive Comparison & Boxplot Chart -->
         <div class="card chart-card">
           <div class="chart-card-header">
             <div>
-              <h3>Direct Comparison: Mean Frequency Curves</h3>
-              <p class="hint">Connected mean thresholds of all participants side-by-side (with optional Q1–Q3 spread bands).</p>
+              <h3>Hearing Thresholds: Boxplots &amp; Mean Frequency Curves</h3>
+              <p class="hint">
+                Toggle participants below to compare, and use the toolbar to switch between boxplots, connected mean curves, individual trials, or Q1–Q3 spread bands.
+              </p>
             </div>
             <div class="chart-card-controls">
-              <label class="toggle-label">
-                <input type="checkbox" id="toggle-comparison-bands" checked />
-                <span>Q1–Q3 Spread Band</span>
-              </label>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-select-all-persons">
+                All
+              </button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-select-none-persons">
+                None
+              </button>
               <button type="button" class="btn btn-ghost btn-sm" id="btn-download-comparison-svg">
                 Save SVG
               </button>
             </div>
           </div>
+          <div id="person-filter-chips" class="person-filter-chips" role="group" aria-label="Filter participants"></div>
           <div id="comparison-legend" class="chart-legend"></div>
           <div id="comparison-chart-container" class="chart-container"></div>
         </div>
-
-        <!-- Individual Boxplot Charts per Person -->
-        <div class="section-heading">
-          <h3>Per-Person Boxplots (with Connected Means)</h3>
-          <p class="hint">
-            Each boxplot displays minimum/maximum (whiskers), 25%–75% quartile (box), median (white bar), and the
-            <strong>mean (diamond/circle)</strong> connected as a continuous frequency response curve.
-          </p>
-        </div>
-        <div id="person-charts-grid" class="person-charts-grid"></div>
 
         <!-- Detailed Data Table -->
         <div class="card">

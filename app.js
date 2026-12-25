@@ -40,15 +40,17 @@
   };
 
   const audio = new window.HearingAudio.HearingAudioEngine();
-  const { computeStats, formatFreq, formatDb, renderPersonBoxplot, renderComparisonChart, downloadSvg } =
+  const { computeStats, formatFreq, formatDb, renderUnifiedChart, downloadSvg } =
     window.HearingCharts;
 
   // ==================== STATE & MIGRATION ====================
   function getDefaultViewPrefs() {
     return {
       audiogramAxis: false,
+      showBoxplots: true,
+      showMeans: true,
       showPoints: true,
-      comparisonBands: true,
+      comparisonBands: false,
       resultsEarFilter: "all"
     };
   }
@@ -355,9 +357,14 @@
     // Results
     resultsEarFilterWrap: document.getElementById("results-ear-filter-wrap"),
     selectResultsEarFilter: document.getElementById("select-results-ear-filter"),
+    toggleShowBoxplots: document.getElementById("toggle-show-boxplots"),
+    toggleShowMeans: document.getElementById("toggle-show-means"),
     toggleAudiogramAxis: document.getElementById("toggle-audiogram-axis"),
     toggleShowPoints: document.getElementById("toggle-show-points"),
     toggleComparisonBands: document.getElementById("toggle-comparison-bands"),
+    btnSelectAllPersons: document.getElementById("btn-select-all-persons"),
+    btnSelectNonePersons: document.getElementById("btn-select-none-persons"),
+    personFilterChips: document.getElementById("person-filter-chips"),
     btnExportCsv: document.getElementById("btn-export-csv"),
     btnExportJson: document.getElementById("btn-export-json"),
     btnDownloadComparisonSvg: document.getElementById("btn-download-comparison-svg"),
@@ -368,7 +375,6 @@
     summaryCards: document.getElementById("summary-cards"),
     comparisonLegend: document.getElementById("comparison-legend"),
     comparisonChartContainer: document.getElementById("comparison-chart-container"),
-    personChartsGrid: document.getElementById("person-charts-grid"),
     resultsTableContainer: document.getElementById("results-table-container"),
     tooltip: document.getElementById("chart-tooltip")
   };
@@ -1950,6 +1956,37 @@
 
   // ==================== RESULTS VIEW ====================
   let lastComparisonSvg = null;
+  const hiddenPersonIds = new Set();
+
+  function getSelectedPersons() {
+    return state.persons.filter((p) => !hiddenPersonIds.has(p.id));
+  }
+
+  function renderPersonFilterChips() {
+    if (!els.personFilterChips) return;
+    els.personFilterChips.innerHTML = "";
+    state.persons.forEach((person) => {
+      const isSelected = !hiddenPersonIds.has(person.id);
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "person-filter-chip" + (isSelected ? " active" : "");
+      chip.style.setProperty("--chip-color", person.color);
+      chip.setAttribute("aria-pressed", String(isSelected));
+      chip.innerHTML = `
+        <span class="color-dot" style="background:${person.color}"></span>
+        <span>${escapeHtml(person.name)}</span>
+      `;
+      chip.addEventListener("click", () => {
+        if (hiddenPersonIds.has(person.id)) {
+          hiddenPersonIds.delete(person.id);
+        } else {
+          hiddenPersonIds.add(person.id);
+        }
+        renderResultsView();
+      });
+      els.personFilterChips.appendChild(chip);
+    });
+  }
 
   function getVisibleResultsChannels() {
     if (state.config.earMode !== "separate") return ["both"];
@@ -2006,127 +2043,60 @@
     if (!hasData) return;
 
     const invertY = els.toggleAudiogramAxis.checked;
+    const showBoxplots = els.toggleShowBoxplots.checked;
+    const showMeans = els.toggleShowMeans.checked;
     const showPoints = els.toggleShowPoints.checked;
     const showBands = els.toggleComparisonBands.checked;
     const visibleChannels = getVisibleResultsChannels();
+    const selectedPersons = getSelectedPersons();
 
     renderSummaryCards();
+    renderPersonFilterChips();
 
-    // Build series list for combined comparison chart
-    const comparisonSeries = [];
-    state.persons.forEach((person) => {
+    // Build series list for the unified interactive chart
+    const chartSeries = [];
+    const singlePersonDualEar = selectedPersons.length === 1 && visibleChannels.length === 2;
+    selectedPersons.forEach((person) => {
       visibleChannels.forEach((ch) => {
         const suffix = isSeparate ? ` (${EAR_SHORT[ch]})` : "";
-        comparisonSeries.push({
+        chartSeries.push({
           label: person.name + suffix,
-          color: person.color,
+          color: singlePersonDualEar ? EAR_COLORS[ch] : person.color,
           dashed: isSeparate && ch === "right",
           getTrials: (freq) => getTrials(person, freq, ch)
         });
       });
     });
 
-    // Legend for comparison chart
+    // Legend for unified chart (shows dashed vs solid when L & R are active)
     els.comparisonLegend.innerHTML = "";
-    comparisonSeries.forEach((s) => {
-      const item = document.createElement("span");
-      item.className = "legend-item";
-      item.innerHTML = s.dashed
-        ? `<span class="legend-swatch dashed" style="color:${s.color}"></span>${escapeHtml(s.label)}`
-        : `<span class="legend-swatch" style="background:${s.color}"></span>${escapeHtml(s.label)}`;
-      els.comparisonLegend.appendChild(item);
-    });
+    if (isSeparate && chartSeries.length > 0) {
+      chartSeries.forEach((s) => {
+        const item = document.createElement("span");
+        item.className = "legend-item";
+        item.innerHTML = s.dashed
+          ? `<span class="legend-swatch dashed" style="color:${s.color}"></span>${escapeHtml(s.label)}`
+          : `<span class="legend-swatch" style="background:${s.color}"></span>${escapeHtml(s.label)}`;
+        els.comparisonLegend.appendChild(item);
+      });
+    }
 
-    lastComparisonSvg = renderComparisonChart(
+    lastComparisonSvg = renderUnifiedChart(
       els.comparisonChartContainer,
-      comparisonSeries,
+      chartSeries,
       state.frequencies,
       {
         invertY,
+        showBoxplots,
+        showMeans,
+        showPoints,
         showBands,
         onHover: showTooltip,
         onLeave: hideTooltip
       }
     );
 
-    // Individual Boxplot + Mean-line chart per person
-    els.personChartsGrid.innerHTML = "";
-    state.persons.forEach((person) => {
-      const card = document.createElement("div");
-      card.className = "card";
-
-      const header = document.createElement("div");
-      header.className = "chart-card-header";
-
-      const titleWrap = document.createElement("div");
-      const done = getPersonCompletedCount(person);
-      const target = getTotalTrialsTarget();
-
-      const personSeries = visibleChannels.map((ch) => {
-        const isDual = visibleChannels.length === 2;
-        return {
-          label: isSeparate ? `${person.name} (${EAR_SHORT[ch]})` : person.name,
-          legendLabel: isSeparate ? EAR_LABELS[ch] : "Mean Curve",
-          color: isDual ? EAR_COLORS[ch] : (isSeparate ? EAR_COLORS[ch] : person.color),
-          dashed: isDual && ch === "right",
-          getTrials: (freq) => getTrials(person, freq, ch)
-        };
-      });
-
-      const earLegendHtml = isSeparate
-        ? `<div class="chart-legend" style="margin:6px 0 0 0;">
-            ${personSeries
-              .map(
-                (s) =>
-                  `<span class="legend-item">
-                    ${
-                      s.dashed
-                        ? `<span class="legend-swatch dashed" style="color:${s.color}"></span>`
-                        : `<span class="legend-swatch" style="background:${s.color}"></span>`
-                    }
-                    ${escapeHtml(s.legendLabel)}
-                  </span>`
-              )
-              .join("")}
-          </div>`
-        : "";
-
-      titleWrap.innerHTML = `
-        <h3 style="display:flex;align-items:center;gap:8px;">
-          <span class="color-dot" style="background:${person.color}"></span>
-          ${escapeHtml(person.name)}
-        </h3>
-        <p class="hint">Boxplot per frequency with connected mean curve (${done}/${target} trials)</p>
-        ${earLegendHtml}
-      `;
-
-      const dlBtn = document.createElement("button");
-      dlBtn.type = "button";
-      dlBtn.className = "btn btn-ghost btn-sm";
-      dlBtn.textContent = "Save SVG";
-
-      header.append(titleWrap, dlBtn);
-
-      const container = document.createElement("div");
-      container.className = "chart-container";
-
-      card.append(header, container);
-      els.personChartsGrid.appendChild(card);
-
-      const svg = renderPersonBoxplot(container, person.name, personSeries, state.frequencies, {
-        invertY,
-        showPoints,
-        onHover: showTooltip,
-        onLeave: hideTooltip
-      });
-
-      dlBtn.addEventListener("click", () => {
-        const slug = person.name.toLowerCase().replace(/[^a-z0-9]+/gi, "_");
-        downloadSvg(svg, `hearing_comparison_boxplot_${slug}.svg`);
-      });
-    });
-
-    renderDataTable(visibleChannels);
+    renderDataTable(selectedPersons, visibleChannels);
   }
 
   function computeChannelOverallMean(person, channel) {
@@ -2205,9 +2175,9 @@
     });
   }
 
-  function renderDataTable(visibleChannels) {
+  function renderDataTable(personsList, visibleChannels) {
     const rows = [];
-    state.persons.forEach((person) => {
+    personsList.forEach((person) => {
       visibleChannels.forEach((ch) => {
         state.frequencies.forEach((freq) => {
           const trials = getTrials(person, freq, ch);
@@ -2282,6 +2252,8 @@
   function syncViewPrefsFromControls() {
     viewPrefs = {
       audiogramAxis: els.toggleAudiogramAxis.checked,
+      showBoxplots: els.toggleShowBoxplots.checked,
+      showMeans: els.toggleShowMeans.checked,
       showPoints: els.toggleShowPoints.checked,
       comparisonBands: els.toggleComparisonBands.checked,
       resultsEarFilter: els.selectResultsEarFilter.value || "all"
@@ -2291,12 +2263,16 @@
 
   function applyViewPrefsToControls() {
     els.toggleAudiogramAxis.checked = Boolean(viewPrefs.audiogramAxis);
+    els.toggleShowBoxplots.checked = viewPrefs.showBoxplots !== false;
+    els.toggleShowMeans.checked = viewPrefs.showMeans !== false;
     els.toggleShowPoints.checked = viewPrefs.showPoints !== false;
-    els.toggleComparisonBands.checked = viewPrefs.comparisonBands !== false;
+    els.toggleComparisonBands.checked = Boolean(viewPrefs.comparisonBands);
     els.selectResultsEarFilter.value = viewPrefs.resultsEarFilter || "all";
   }
 
   [
+    els.toggleShowBoxplots,
+    els.toggleShowMeans,
     els.toggleAudiogramAxis,
     els.toggleShowPoints,
     els.toggleComparisonBands,
@@ -2306,6 +2282,16 @@
       syncViewPrefsFromControls();
       renderResultsView();
     });
+  });
+
+  els.btnSelectAllPersons.addEventListener("click", () => {
+    hiddenPersonIds.clear();
+    renderResultsView();
+  });
+
+  els.btnSelectNonePersons.addEventListener("click", () => {
+    state.persons.forEach((p) => hiddenPersonIds.add(p.id));
+    renderResultsView();
   });
 
   els.btnDownloadComparisonSvg.addEventListener("click", () => {

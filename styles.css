@@ -1414,6 +1414,42 @@ select:focus {
   font-size: 0.85rem;
 }
 
+.person-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.person-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s, border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.person-filter-chip:hover {
+  background: var(--bg-subtle);
+}
+
+.person-filter-chip.active {
+  color: var(--text);
+  background: var(--bg-subtle);
+  border-color: var(--chip-color, var(--primary));
+}
+
+.person-filter-chip:not(.active) {
+  opacity: 0.45;
+}
+
 .legend-item {
   display: inline-flex;
   align-items: center;

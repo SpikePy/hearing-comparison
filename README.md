@@ -10,9 +10,7 @@ A local, purely client-side web application (zero external dependencies, no buil
 - **Ear Mode (Both Ears or Separate L/R):** Measure **both ears simultaneously (Stereo)** or **left and right ears separately** via the Web Audio `StereoPannerNode` (with `ChannelMergerNode` fallback) plus a built-in **Left / Right headphone check**.
 - **OS / DAC Baseline Volume Calibration:** Built-in continuous reference tone with live level slider (`-85` to `-3 dBFS`), logarithmic frequency slider (`20 Hz` – `20 kHz`), and 3 quick-check presets (`-75 dB`, `-40 dB`, `-3 dB`) to lock in a sensible system/DAC baseline volume before testing.
 - **Orientation Tone & Live Output Meter (Web Audio API):** Before the first trial of each frequency, plays a 1-second full-volume orientation tone (`-0.5 dBFS`, toggleable) followed by a ≥1 s pause so you know exactly which pitch to listen for. Each trial then ramps smoothly from `-85 dBFS` to `-3 dBFS` at your chosen speed (`1` – `20 dB/s`) with a live dBFS slider readout. Press **Spacebar** or click as soon as you hear the tone, or press **`S`** to skip a frequency.
-- **Boxplots & Connected Mean Curves:**
-  - **Per Person:** Boxplot at every measured frequency (min/max whiskers, Q1–Q3 box, median, individual trial dots, outliers) with **connected means** forming a clear frequency response curve. In separate ear mode, displays paired **Left (Blue, solid)** and **Right (Red, dashed)** boxplots.
-  - **Direct Comparison:** Overlaid mean frequency curves of all participants with optional Q1–Q3 spread bands, ear filter (`Left & Right` / `Left Only` / `Right Only`), audiogram Y-axis toggle, and interactive hover tooltips.
+- **Unified Interactive Results Chart:** All participants are displayed in one interactive SVG chart with clickable participant filter pills (**All / None** or toggle individually) and layer toggles for **Boxplots** (auto-offset side-by-side per frequency), **Mean Curves**, **Individual Trials**, **Q1–Q3 Spread Bands**, **Audiogram Axis**, and **Ear View** (`Left & Right`, `Left Only`, `Right Only`).
 - **Local Persistence, Presets & Export:** Automatically saves measurements, settings, custom frequencies, and chart view preferences in `localStorage`; supports named **Presets**, **JSON** import/export, **CSV** table export, **SVG** chart downloads, and built-in **Demo Data**.
 
 ## Usage
@@ -41,6 +39,7 @@ Because the app has zero dependencies and requires no build step, you can run it
 ## Project Structure
 
 - `index.html` — Application layout (Configuration, Test, Results)
+- `favicon.svg` — Custom ear & frequency curve SVG favicon
 - `styles.css` — Dark audio-lab UI styling and responsive layouts
 - `audio.js` — Web Audio API sine generator with stereo L/R panning, dB-linear ramps, click-free envelopes, preview tone, and continuous calibration
 - `charts.js` — Descriptive statistics (mean, median, quartiles, whiskers, outliers) and pure SVG renderer for boxplots and comparison charts
