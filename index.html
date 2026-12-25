@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hörvergleich — Audiometrie &amp; Boxplot-Analyse</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12h2l3-7 4 14 4-10 3 6 2-3h2" />
+          </svg>
+        </div>
+        <div>
+          <h1>Hörvergleich</h1>
+          <p class="subtitle">Mehrpersonen-Hörtest mit Boxplot-Auswertung &amp; Frequenzverlauf</p>
+        </div>
+      </div>
+
+      <nav class="step-nav" aria-label="Navigation">
+        <button class="step-btn active" data-view="setup" id="nav-setup">
+          <span class="step-num">1</span> Konfiguration
+        </button>
+        <button class="step-btn" data-view="test" id="nav-test">
+          <span class="step-num">2</span> Messung
+        </button>
+        <button class="step-btn" data-view="results" id="nav-results">
+          <span class="step-num">3</span> Auswertung
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- ==================== VIEW 1: SETUP ==================== -->
+    <section id="view-setup" class="view active">
+      <div class="banner banner-info">
+        <div class="banner-content">
+          <strong>Wichtiger Hinweis für vergleichbare Ergebnisse:</strong>
+          Verwendet möglichst denselben Kopfhörer in einer ruhigen Umgebung und stellt die
+          <strong>Systemlautstärke vor Beginn einmalig fest ein</strong>. Verändert die Lautstärke zwischen den Personen nicht.
+        </div>
+        <div class="banner-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-calibration">
+            Testton (1000 Hz) abspielen
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-load-demo">
+            Demo-Daten laden
+          </button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Personen-Konfiguration -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Personen</h2>
+            <div class="inline-control">
+              <label for="input-person-count">Anzahl:</label>
+              <input type="number" id="input-person-count" min="1" max="10" value="2" />
+            </div>
+          </div>
+          <p class="hint">Legt fest, wie viele Personen verglichen werden sollen, und gebt Namen ein.</p>
+          <div id="person-list" class="person-list"></div>
+        </div>
+
+        <!-- Messparameter -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Messparameter</h2>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="input-freq-count">Anzahl Frequenzen</label>
+              <input type="number" id="input-freq-count" min="2" max="20" value="8" />
+              <span class="field-hint">Logarithmisch verteilt im Hörbereich</span>
+            </div>
+
+            <div class="form-group">
+              <label for="input-trials-per-freq">Messungen pro Frequenz</label>
+              <input type="number" id="input-trials-per-freq" min="1" max="15" value="5" />
+              <span class="field-hint">Standard: 5 Messungen für Boxplot &amp; Mittelwert</span>
+            </div>
+
+            <div class="form-group">
+              <label for="input-min-freq">Untere Frequenz (Hz)</label>
+              <input type="number" id="input-min-freq" min="20" max="2000" step="10" value="100" />
+              <span class="field-hint">Menschliches Gehör: ab ~20 Hz</span>
+            </div>
+
+            <div class="form-group">
+              <label for="input-max-freq">Obere Frequenz (Hz)</label>
+              <input type="number" id="input-max-freq" min="1000" max="20000" step="500" value="16000" />
+              <span class="field-hint">Menschliches Gehör: bis ~20.000 Hz</span>
+            </div>
+
+            <div class="form-group">
+              <label for="input-ramp-speed">Lautstärke-Anstieg</label>
+              <select id="input-ramp-speed">
+                <option value="4">Langsam (4 dB/s — sehr präzise)</option>
+                <option value="6" selected>Normal (6 dB/s — empfohlen)</option>
+                <option value="9">Schnell (9 dB/s — kürzerer Test)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="input-order-mode">Reihenfolge der Messungen</label>
+              <select id="input-order-mode">
+                <option value="shuffled" selected>Zufällig gemischt (empfohlen)</option>
+                <option value="ascending">Aufsteigend nach Frequenz</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="freq-preview-box">
+            <div class="freq-preview-header">
+              <span>Generierte Frequenzen (<span id="preview-freq-total">8</span>):</span>
+              <span id="preview-duration-est" class="muted"></span>
+            </div>
+            <div id="freq-chips" class="freq-chips"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="setup-footer">
+        <div class="setup-footer-left">
+          <button type="button" class="btn btn-ghost" id="btn-import-json-setup">
+            Sitzung importieren (JSON)
+          </button>
+          <input type="file" id="file-import-json" accept="application/json,.json" hidden />
+          <button type="button" class="btn btn-ghost text-danger" id="btn-reset-all">
+            Alle Daten löschen
+          </button>
+        </div>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-start-session">
+          Messung starten &rarr;
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: TEST ==================== -->
+    <section id="view-test" class="view">
+      <div class="test-layout">
+        <!-- Sidebar: Personen-Übersicht -->
+        <aside class="card test-sidebar">
+          <h3>Teilnehmende</h3>
+          <p class="hint">Wähle eine Person aus oder arbeite die Liste nacheinander ab.</p>
+          <div id="test-person-tabs" class="test-person-tabs"></div>
+
+          <div class="sidebar-divider"></div>
+          <div class="sidebar-actions">
+            <button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-restart-person">
+              Aktuelle Person neu messen
+            </button>
+            <button type="button" class="btn btn-primary btn-sm btn-block" id="btn-go-results">
+              Zur Auswertung &rarr;
+            </button>
+          </div>
+        </aside>
+
+        <!-- Hauptbereich: Mess-Stage -->
+        <div class="card test-stage">
+          <div class="stage-header">
+            <div class="active-person-badge">
+              <span class="color-dot" id="stage-person-dot"></span>
+              <h2 id="stage-person-name">Person 1</h2>
+            </div>
+            <div class="stage-stats">
+              <span id="stage-progress-text">0 / 40 Messungen</span>
+            </div>
+          </div>
+
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill" id="stage-progress-bar" style="width: 0%"></div>
+          </div>
+
+          <div class="stage-center" id="stage-center">
+            <div class="trial-meta">
+              <span class="pill" id="stage-freq-label">Bereit</span>
+              <span class="pill pill-muted" id="stage-trial-label">—</span>
+            </div>
+
+            <div class="sound-visualizer" id="sound-visualizer" aria-hidden="true">
+              <div class="wave-ring"></div>
+              <div class="wave-ring"></div>
+              <div class="wave-ring"></div>
+              <div class="wave-core">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+              </div>
+            </div>
+
+            <p class="stage-instruction" id="stage-instruction">
+              Klicke auf „Starten“, um die Messung für diese Person zu beginnen.
+              Sobald du den Ton hörst, klicke den großen Button oder drücke die <strong>Leertaste</strong>.
+            </p>
+
+            <div class="stage-feedback" id="stage-feedback" role="status" aria-live="polite"></div>
+
+            <div class="stage-controls">
+              <button type="button" class="btn btn-primary btn-xl" id="btn-start-resume">
+                Messung starten
+              </button>
+              <button type="button" class="btn btn-hear btn-xl hidden" id="btn-hear">
+                Ich höre den Ton!
+                <span class="btn-sub">Klicken oder Leertaste drücken</span>
+              </button>
+            </div>
+
+            <div class="stage-secondary-controls">
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-pause">
+                Pause
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-next-person">
+                Nächste Person &rarr;
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: RESULTS ==================== -->
+    <section id="view-results" class="view">
+      <div class="results-toolbar card">
+        <div class="toolbar-left">
+          <h2>Auswertung &amp; Vergleich</h2>
+          <p class="hint">
+            Werte in <strong>dBFS</strong> (relativer digitaler Pegel von -75 dB bis 0 dB).
+            <strong>Niedrigere Werte = leiser gehört = empfindlicheres Gehör.</strong>
+          </p>
+        </div>
+        <div class="toolbar-actions">
+          <label class="toggle-label">
+            <input type="checkbox" id="toggle-audiogram-axis" />
+            <span>Audiogramm-Achse (leise oben)</span>
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="toggle-show-points" checked />
+            <span>Einzelmessungen zeigen</span>
+          </label>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">CSV</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">JSON</button>
+        </div>
+      </div>
+
+      <div id="results-empty" class="card empty-state hidden">
+        <h3>Noch keine Messdaten vorhanden</h3>
+        <p>Starte zuerst eine Messung oder lade die Demo-Daten, um die Boxplots und Frequenzverläufe anzusehen.</p>
+        <div class="empty-actions">
+          <button type="button" class="btn btn-primary" id="btn-empty-go-test">Zur Messung</button>
+          <button type="button" class="btn btn-secondary" id="btn-empty-load-demo">Demo-Daten laden</button>
+        </div>
+      </div>
+
+      <div id="results-content">
+        <!-- KPI Zusammenfassung -->
+        <div id="summary-cards" class="summary-grid"></div>
+
+        <!-- Vergleichsdiagramm aller Personen -->
+        <div class="card chart-card">
+          <div class="chart-card-header">
+            <div>
+              <h3>Direkter Vergleich: Mittelwert-Frequenzverläufe</h3>
+              <p class="hint">Verbundene Mittelwerte aller Personen im direkten Vergleich (inkl. optionalem Quartilsband Q1–Q3).</p>
+            </div>
+            <div class="chart-card-controls">
+              <label class="toggle-label">
+                <input type="checkbox" id="toggle-comparison-bands" checked />
+                <span>Q1–Q3 Streuungsband</span>
+              </label>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-download-comparison-svg">
+                SVG speichern
+              </button>
+            </div>
+          </div>
+          <div id="comparison-legend" class="chart-legend"></div>
+          <div id="comparison-chart-container" class="chart-container"></div>
+        </div>
+
+        <!-- Boxplot-Diagramm pro Person -->
+        <div class="section-heading">
+          <h3>Boxplot-Diagramme pro Person (mit verbundenen Mittelwerten)</h3>
+          <p class="hint">
+            Jeder Boxplot zeigt Minimum/Maximum (Whisker), 25%–75%-Quartil (Box), Median (Strich) sowie den
+            <strong>Mittelwert (Raute)</strong>, verbunden als durchgehende Frequenzverlaufslinie.
+          </p>
+        </div>
+        <div id="person-charts-grid" class="person-charts-grid"></div>
+
+        <!-- Datentabelle -->
+        <div class="card">
+          <div class="chart-card-header">
+            <h3>Detaillierte Messwerte</h3>
+          </div>
+          <div class="table-wrapper" id="results-table-container"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="chart-tooltip" class="chart-tooltip hidden" role="tooltip"></div>
+
+  <footer class="app-footer">
+    <div class="container">
+      <p>
+        Hörvergleich — Läuft vollständig lokal im Browser (Web Audio API &amp; LocalStorage).
+        Kein medizinisches Diagnosegerät.
+      </p>
+    </div>
+  </footer>
+
+  <script src="audio.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
